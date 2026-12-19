@@ -15,6 +15,7 @@
   import { GE150Pro } from './lib/device';
   import { paddedLabel, PRESET_COUNT, presetLabel, type Preset } from './lib/protocol/preset';
   import { RHYTHM_MODES, styleName } from './lib/protocol/rhythm';
+  import { revealInList } from './lib/scroll';
   import { expLabel } from './lib/protocol/exp';
   import { editor } from './lib/store.svelte';
   import { askPresetName, downloadText, errorText, folderSupported } from './lib/files';
@@ -91,7 +92,7 @@
   let presetList: HTMLOListElement | undefined = $state();
   $effect(() => {
     void editor.current;
-    presetList?.querySelector('.active')?.scrollIntoView({ block: 'nearest' });
+    revealInList(presetList, presetList?.querySelector('.active'));
   });
 
   /** Store the current preset after asking for its name; true once the pedal has it. */
@@ -785,5 +786,94 @@
   }
   .demo-link {
     color: var(--accent);
+  }
+  /* Phones: one scrolling column; the editor first, the preset list below it. */
+  @media (max-width: 600px) {
+    .app {
+      height: auto;
+      min-height: 100%;
+    }
+    .top {
+      gap: 8px;
+      padding: 10px 12px;
+    }
+    .box {
+      height: 48px;
+    }
+    .icon {
+      width: 48px;
+    }
+    .preset-nav {
+      width: 100%;
+    }
+    .rhythm {
+      flex: 1;
+    }
+    .rhythm dl {
+      font-size: 0.85rem;
+    }
+    .cabs {
+      grid-template-columns: repeat(4, auto);
+      gap: 4px 8px;
+      font-size: 0.85rem;
+    }
+    .exp {
+      flex: 1 1 100%;
+      justify-content: space-between;
+    }
+    .grow {
+      display: none;
+    }
+    .body {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 0 12px 16px;
+    }
+    .main {
+      order: -1;
+    }
+    .side {
+      display: block;
+    }
+    .list.presets ol {
+      max-height: 45vh;
+    }
+    .list li button {
+      padding-block: 9px;
+    }
+    /* Choosing a folder of .mo files is not possible on a phone. */
+    .list.computer {
+      display: none;
+    }
+    .banner {
+      font-size: 0.95rem;
+      margin: 2px 0 8px;
+    }
+    .chain {
+      gap: 8px;
+      padding: 2px 0 12px;
+      scroll-snap-type: x proximity;
+    }
+    .chain::before {
+      top: 38px;
+    }
+    .mod {
+      width: 74px;
+      height: 84px;
+      font-size: 0.72rem;
+      border-width: 2px;
+      scroll-snap-align: start;
+    }
+    .mod :global(svg) {
+      width: 30px;
+      height: 30px;
+    }
+    .panel-wrap {
+      flex: none;
+    }
+    .empty {
+      min-height: 140px;
+    }
   }
 </style>

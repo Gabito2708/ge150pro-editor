@@ -116,4 +116,12 @@
       padding: 16px;
     }
   }
+  /* Phones: the title must not run under the close button. */
+  @media (max-width: 600px) {
+    h2 {
+      font-size: 1.2rem;
+      padding: 0 32px;
+      text-align: center;
+    }
+  }
 </style>

@@ -407,6 +407,8 @@
     [/^Effect value \((.+), off\)$/, function (m) { return 'Valor de efecto (' + m[1] + ', apagado)'; }],
     [/^bad CRC for cmd (.+)$/, function (m) { return 'CRC incorrecto en el comando ' + m[1]; }],
     [/^(.+) \(off\)$/, function (m) { return m[1] + ' (apagado)'; }],
+    [/^(.+) on$/, function (m) { return m[1] + ' encendido'; }],
+    [/^(.+) models$/, function (m) { return 'Modelos de ' + m[1]; }],
   ];
 
   function norm(s) { return s.replace(/\s+/g, ' ').trim(); }

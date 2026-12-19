@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { revealInList } from '../lib/scroll';
   import { catalog, formatValue, rawFraction, rawRange, type ParamSpec } from '../lib/catalog';
   import type { ModuleState } from '../lib/protocol/preset';
   import Toggle from './Toggle.svelte';
@@ -19,7 +20,7 @@
   let list: HTMLOListElement | undefined = $state();
   $effect(() => {
     // Keep the selected model visible when the preset or module changes.
-    list?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+    revealInList(list, list?.querySelector('[aria-selected="true"]'));
   });
 </script>
 
@@ -220,6 +221,62 @@
     .param {
       grid-template-columns: 6rem 1fr 8rem;
       gap: 10px;
+    }
+  }
+  /* Phones: models above the knobs; each knob is its name and value, with the slider under them. */
+  @media (max-width: 600px) {
+    .panel {
+      grid-template-columns: 1fr;
+      gap: 14px;
+      padding: 14px 12px;
+      height: auto;
+    }
+    .models-head {
+      padding: 0 4px 8px 8px;
+    }
+    ol {
+      min-height: 0;
+      max-height: 32vh;
+      padding: 6px;
+    }
+    li button {
+      padding: 9px 10px;
+    }
+    h3 {
+      font-size: 1.1rem;
+      margin-bottom: 10px;
+    }
+    .sliders {
+      gap: 18px;
+    }
+    .param {
+      grid-template-columns: 1fr auto;
+      gap: 8px 10px;
+    }
+    .param label {
+      grid-row: 1;
+      grid-column: 1;
+    }
+    .param input[type='range'],
+    .param select {
+      grid-row: 2;
+      grid-column: 1 / -1;
+    }
+    .param input[type='range'] {
+      height: 8px;
+    }
+    .param input[type='range']::-webkit-slider-thumb {
+      width: 28px;
+      height: 28px;
+    }
+    .stepper {
+      grid-row: 1;
+      grid-column: 2;
+      grid-template-columns: 2.6rem 4.5rem 2.6rem;
+    }
+    .stepper button {
+      font-size: 1.1rem;
+      padding: 8px 0;
     }
   }
 </style>

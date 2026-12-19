@@ -879,4 +879,24 @@
       padding-left: 0;
     }
   }
+  /* Phones: two banks per row, and enough height to drag presets around. */
+  @media (max-width: 600px) {
+    .sheet {
+      overflow-y: auto;
+    }
+    h2 {
+      font-size: 1.2rem;
+      padding: 0 32px;
+      text-align: center;
+    }
+    .layout {
+      display: flex;
+      flex-direction: column;
+      flex: none;
+    }
+    .banks {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      height: 55vh;
+    }
+  }
 </style>

@@ -192,4 +192,22 @@
     padding: 6px 12px;
     font-size: 0.9rem;
   }
+  /* Phones: the pedal above its settings. */
+  @media (max-width: 600px) {
+    .layout {
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    .settings {
+      width: 100%;
+    }
+    .live {
+      grid-template-columns: 1fr auto;
+    }
+    .live .meter {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
 </style>

@@ -81,4 +81,33 @@
       gap: 4px;
     }
   }
+  /* Phones: name and value on one line, the slider under them. */
+  @media (max-width: 600px) {
+    .row {
+      grid-template-columns: 1fr auto;
+      gap: 8px 10px;
+    }
+    label {
+      grid-row: 1;
+      grid-column: 1;
+    }
+    input[type='range'] {
+      grid-row: 2;
+      grid-column: 1 / -1;
+      height: 8px;
+    }
+    input[type='range']::-webkit-slider-thumb {
+      width: 28px;
+      height: 28px;
+    }
+    .stepper {
+      grid-row: 1;
+      grid-column: 2;
+      grid-template-columns: 2.6rem 4.5rem 2.6rem;
+    }
+    .stepper button {
+      font-size: 1.1rem;
+      padding: 8px 0;
+    }
+  }
 </style>
