@@ -16,6 +16,10 @@ concurrency:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      # Optional: the owner's Apps Script that saves each APK to Google Drive (APKs/<app>/<app> <version>.apk).
+      DRIVE_UPLOAD_URL: ${{ secrets.DRIVE_UPLOAD_URL }}
+      APP_NAME: GE150 Pro Editor
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -56,3 +60,14 @@ jobs:
           body: Download the .apk on the tablet and open it to install or update. Plug in the GE150 Pro by USB-C.
           files: GE150-Pro-Editor-*.apk
           make_latest: true
+      - name: Copy the APK to Google Drive
+        if: env.DRIVE_UPLOAD_URL != ''
+        run: |
+          apk=GE150-Pro-Editor-1.0.${{ github.run_number }}.apk
+          { printf '{"app":"%s","version":"%s","data":"' "$APP_NAME" "1.0.${{ github.run_number }}"
+            base64 -w0 "$apk"
+            printf '"}'; } > payload.json
+          # The script answers the POST with a redirect to its result, which curl fetches with GET.
+          answer=$(curl -sSL --fail -H 'Content-Type: application/json' --data-binary @payload.json "$DRIVE_UPLOAD_URL")
+          echo "$answer"
+          echo "$answer" | grep -q '"ok":true'
