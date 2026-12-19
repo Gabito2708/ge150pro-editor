@@ -56,7 +56,7 @@
   };
   HIDDevice.prototype.forget = function () { return this.close(); };
   HIDDevice.prototype.sendReport = function (reportId, data) {
-    if (!this.opened) return Promise.reject(new DOMException('The device is not open', 'InvalidStateError'));
+    if (!this.opened) return Promise.reject(new DOMException('El pedal no está abierto', 'InvalidStateError'));
     // No report IDs on this pedal: the 64 bytes go out as they are (reportId is 0).
     var err = bridge.send(toBase64(asBytes(data)));
     if (err) return Promise.reject(new DOMException(err, 'NetworkError'));
@@ -86,7 +86,7 @@
   };
   hid.requestDevice = function () {
     var i = info();
-    if (!i) return Promise.reject(new DOMException('No GE150 Pro is connected by USB. Plug it in and try again.', 'NotFoundError'));
+    if (!i) return Promise.reject(new DOMException('No hay un GE150 Pro conectado por USB. Conéctalo y vuelve a intentar.', 'NotFoundError'));
     if (i.granted) return Promise.resolve([deviceFor(i)]);
     return new Promise(function (resolve) {
       pendingPermission = function (granted) {
@@ -145,7 +145,7 @@
             bridge.saveFile(name, b.type || 'application/octet-stream', toBase64(new Uint8Array(buf)));
           });
         })
-        .catch(function (e) { alert('Could not save ' + name + ': ' + e); });
+        .catch(function (e) { alert('No se pudo guardar ' + name + ': ' + e); });
       return;
     }
     return click.call(this);

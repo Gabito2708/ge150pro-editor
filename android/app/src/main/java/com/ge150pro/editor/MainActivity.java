@@ -187,10 +187,10 @@ public class MainActivity extends Activity {
     synchronized String openConnection() {
         if (conn != null) return "";
         UsbDevice d = findPedal();
-        if (d == null) return "No GE150 Pro is connected by USB.";
-        if (!usb.hasPermission(d)) return "Permission to use the GE150 Pro was not given.";
+        if (d == null) return "No hay un GE150 Pro conectado por USB.";
+        if (!usb.hasPermission(d)) return "No se dio permiso para usar el GE150 Pro.";
         UsbInterface f = controlInterface(d);
-        if (f == null) return "The GE150 Pro's control interface was not found.";
+        if (f == null) return "No se encontró la interfaz de control del GE150 Pro.";
         UsbEndpoint epIn = null, epOut = null;
         for (int i = 0; i < f.getEndpointCount(); i++) {
             UsbEndpoint e = f.getEndpoint(i);
@@ -198,12 +198,12 @@ public class MainActivity extends Activity {
             if (e.getDirection() == UsbConstants.USB_DIR_IN) epIn = e;
             else epOut = e;
         }
-        if (epIn == null) return "The GE150 Pro's input endpoint was not found.";
+        if (epIn == null) return "No se encontró la entrada USB del GE150 Pro.";
         UsbDeviceConnection c = usb.openDevice(d);
-        if (c == null) return "Android could not open the GE150 Pro.";
+        if (c == null) return "Android no pudo abrir el GE150 Pro.";
         if (!c.claimInterface(f, true)) {
             c.close();
-            return "The GE150 Pro is in use by another app.";
+            return "Otra app está usando el GE150 Pro.";
         }
         conn = c;
         intf = f;
@@ -257,7 +257,7 @@ public class MainActivity extends Activity {
 
     /** Sends one output report; returns an error message, or "". */
     synchronized String sendReport(byte[] data) {
-        if (conn == null) return "The GE150 Pro is not open.";
+        if (conn == null) return "El GE150 Pro no está abierto.";
         byte[] report = data.length == REPORT_SIZE ? data : Arrays.copyOf(data, REPORT_SIZE);
         int r;
         if (out != null) {
@@ -266,7 +266,7 @@ public class MainActivity extends Activity {
             // No interrupt OUT endpoint: HID SET_REPORT (output report, no report ID) on the control pipe.
             r = conn.controlTransfer(0x21, 0x09, 0x0200, intf.getId(), report, report.length, 1000);
         }
-        return r < 0 ? "Sending to the GE150 Pro failed." : "";
+        return r < 0 ? "Falló el envío al GE150 Pro." : "";
     }
 
     private void js(String script) {
@@ -286,12 +286,12 @@ public class MainActivity extends Activity {
             v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
             v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/GE150 Pro");
             Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-            if (uri == null) throw new IOException("no space in Downloads");
+            if (uri == null) throw new IOException("no hay espacio en Descargas");
             try (OutputStream os = getContentResolver().openOutputStream(uri)) {
-                if (os == null) throw new IOException("cannot write");
+                if (os == null) throw new IOException("no se puede escribir");
                 os.write(bytes);
             }
-            return "Downloads/GE150 Pro/" + safe;
+            return "Descargas/GE150 Pro/" + safe;
         }
         File dir = new File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "GE150 Pro");
         if (!dir.exists() && !dir.mkdirs()) throw new IOException("cannot create " + dir);
@@ -350,9 +350,9 @@ public class MainActivity extends Activity {
         public void saveFile(String name, String mime, String b64) {
             try {
                 String where = saveDownload(name, mime, Base64.decode(b64, Base64.DEFAULT));
-                main.post(() -> Toast.makeText(MainActivity.this, "Saved to " + where, Toast.LENGTH_LONG).show());
+                main.post(() -> Toast.makeText(MainActivity.this, "Guardado en " + where, Toast.LENGTH_LONG).show());
             } catch (Exception e) {
-                main.post(() -> Toast.makeText(MainActivity.this, "Could not save " + name + ": " + e.getMessage(), Toast.LENGTH_LONG).show());
+                main.post(() -> Toast.makeText(MainActivity.this, "No se pudo guardar " + name + ": " + e.getMessage(), Toast.LENGTH_LONG).show());
             }
         }
     }
@@ -381,10 +381,14 @@ public class MainActivity extends Activity {
             if (path == null || path.equals("/") || path.isEmpty()) path = "/index.html";
             try {
                 if (path.equals("/hid-bridge.js")) return response("hid-bridge.js", path);
-                if (path.equals("/index.html")) {
-                    // Load the bridge before the editor's own scripts (those are modules, which run later).
-                    String html = new String(readAll(getAssets().open("www/index.html")), StandardCharsets.UTF_8);
-                    html = html.replaceFirst("<head>", "<head><script src=\"/hid-bridge.js\"></script>");
+                if (path.equals("/es.js")) return response("es.js", path);
+                if (path.endsWith(".html")) {
+                    // Spanish interface on every page; the USB bridge on the editor. Both load before the editor's
+                    // own scripts (those are modules, which run later).
+                    String html = new String(readAll(getAssets().open("www" + path)), StandardCharsets.UTF_8);
+                    String scripts = "<script src=\"/es.js\"></script>";
+                    if (path.equals("/index.html")) scripts = "<script src=\"/hid-bridge.js\"></script>" + scripts;
+                    html = html.replaceFirst("<head>", "<head>" + scripts);
                     return new WebResourceResponse("text/html", "utf-8", new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8)));
                 }
                 return response("www" + path, path);
@@ -412,7 +416,7 @@ public class MainActivity extends Activity {
             // The editor's types (.mo, .json, .zip, .dmg, .mr) have no reliable MIME types on Android: allow any file.
             i.setType("*/*");
             try {
-                startActivityForResult(Intent.createChooser(i, "Choose a file"), PICK_FILE);
+                startActivityForResult(Intent.createChooser(i, "Elige un archivo"), PICK_FILE);
             } catch (Exception e) {
                 fileCallback = null;
                 return false;
