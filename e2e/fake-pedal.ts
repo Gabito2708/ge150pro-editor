@@ -9,7 +9,7 @@
 //   window.__pedal.press(i)       a footswitch selecting preset i (report 16)
 //   window.__pedal.bankMenu()     A+B / C+D opening the bank menu (report 34 1B)
 //   window.__pedal.unplug()/plug() the USB cable
-import type { Page } from "@playwright/test";
+import { test, type Page } from "@playwright/test";
 
 export interface PedalOptions {
   /** No pedal plugged in. */
@@ -53,6 +53,11 @@ function presetBodies(): number[][] {
 /** Install the simulated pedal (before the page loads). */
 export async function fakePedal(page: Page, opts: PedalOptions = {}) {
   await page.addInitScript(simulate, { bodies: presetBodies(), ...opts });
+  // In the Android project the pedal is reached through the app's USB bridge, as on the tablet.
+  if (test.info().project.name === "android") {
+    await page.addInitScript({ path: "e2e/android-standin.js" });
+    await page.addInitScript({ path: "android/app/src/main/assets/hid-bridge.js" });
+  }
 }
 
 /** Host commands the pedal received, optionally only those with code `cmd`. */

@@ -67,6 +67,8 @@ test('a stopped write keeps the arrangement: what is left still shows as changes
 });
 
 test('backups: save one, export it, import it back, and delete both', async ({ page }) => {
+  // On Android an export is saved by the app, not downloaded (see android-bridge.spec.ts).
+  test.skip(test.info().project.name === 'android', 'exports are saved by the app');
   const errors = watchErrors(page);
   await openArrange(page);
   page.on('dialog', (d) => d.accept());

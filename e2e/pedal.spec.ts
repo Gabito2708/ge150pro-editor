@@ -90,6 +90,8 @@ test("pulling the cable shows the not-connected warning", async ({ page }) => {
 test("a pedal that cannot be opened is reported with what to do", async ({
   page,
 }) => {
+  // On Android, MainActivity.java reports a busy pedal itself; the browser stand-in cannot simulate it.
+  test.skip(test.info().project.name === "android", "busy pedal: reported by the app");
   await fakePedal(page, { busy: true });
   await page.goto("./");
   await expect(page.locator(".error")).toContainText(

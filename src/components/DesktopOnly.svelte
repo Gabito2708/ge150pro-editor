@@ -5,6 +5,8 @@
    */
   export function isPhone(): boolean {
     if (typeof window === 'undefined' || !window.matchMedia) return false;
+    // The Android app talks to the pedal over USB itself (android/), on phones too.
+    if ('AndroidHid' in window) return false;
     const touchOnly = matchMedia('(hover: none) and (pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
     return touchOnly && Math.min(screen.width, screen.height) < 600;
   }

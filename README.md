@@ -94,6 +94,23 @@ read-only.
 
   Use Chrome from google.com (`.deb`/`.rpm`); Flatpak and Snap builds are sandboxed away from USB devices.
 
+## Android app
+
+[`android/`](android/) wraps the same editor in an Android app for tablets and phones with USB OTG: plug the pedal in
+with a USB-C cable and edit presets on the tablet, no computer needed. The app gives the page `navigator.hid` through a
+small bridge ([`hid-bridge.js`](android/app/src/main/assets/hid-bridge.js) and
+[`MainActivity.java`](android/app/src/main/java/com/ge150pro/editor/MainActivity.java)) that talks to HID interface 5
+with Android's USB host API, so the editor code is unchanged. Exported presets and backups are saved to
+Downloads/GE150 Pro.
+
+- **Install:** every push to `main` builds an APK ([Android APK workflow](.github/workflows/android.yml)) and puts it
+  on the Releases page. Open that page on the tablet, download the `.apk` and open it (allow installing from your
+  browser when Android asks). A newer APK installs over the old one and keeps the backups.
+- **Connect:** plug in the pedal and allow the app to use it. Android then offers to open the app whenever the pedal
+  is plugged in.
+- **Tests:** `npx playwright test --project=android` runs the pedal tests through the bridge against the simulated
+  pedal.
+
 ## Good to know
 
 - On the first visit a panel explains what the editor is, how to get the factory presets in, and links the
