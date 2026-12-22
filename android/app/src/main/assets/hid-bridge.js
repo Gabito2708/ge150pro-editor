@@ -131,6 +131,11 @@
   };
 
   Object.defineProperty(navigator, 'hid', { value: hid, configurable: true });
+  // Lets the page's styles hide what the app cannot do (choosing a folder of .mo files).
+  (function mark() {
+    if (document.documentElement) document.documentElement.classList.add('android');
+    else document.addEventListener('readystatechange', mark, { once: true });
+  })();
 
   // Downloads: the editor offers files as <a download href="blob:…">; hand them to the app instead.
   var click = HTMLAnchorElement.prototype.click;

@@ -758,8 +758,21 @@
     min-height: 240px;
   }
   @media (max-width: 1100px) {
+    /* Tablets: one scrolling column (a fixed-height page made the preset list run over the editor), the editor
+       first and the preset list below it. */
+    .app {
+      height: auto;
+      min-height: 100%;
+    }
     .body {
       grid-template-columns: 1fr;
+      flex: none;
+    }
+    .main {
+      order: -1;
+    }
+    .panel-wrap {
+      flex: none;
     }
     .side {
       grid-template-rows: 300px 180px;
@@ -775,6 +788,12 @@
     .chain::before {
       top: 48px;
     }
+  }
+  :global(html.android) .list.computer {
+    display: none;
+  }
+  :global(html.android) .side {
+    grid-template-rows: auto;
   }
   .presets .mark {
     float: right;
