@@ -1,34 +1,45 @@
-/* Dark theme modeled on the official GE150 PRO editor. */
+/* Amp-panel theme: warm charcoal like tolex, cream like faceplate print, amber like a glowing tube or the pedal's LEDs. */
 :root {
-  --bg: #3a3b3e;
-  --panel: #45464a;
-  --well: #26272a;
-  --tab: #3f4044;
-  --hover: #3a3b3f;
-  --line: #5c5d61;
-  --text: #f1f1ee;
-  --muted: #a3a4a0;
-  --accent: #a3cc1b;
-  --on-accent: #17200a;
-  --danger: #ff8a80;
+  --bg: #24211e;
+  --panel: #302c28;
+  --well: #1a1815;
+  --tab: #2b2824;
+  --hover: #3a352f;
+  --line: #4d463e;
+  --text: #f0e7d6;
+  --muted: #a99f8d;
+  --accent: #f2a93b;
+  --on-accent: #2b1900;
+  --glow: rgb(242 169 59 / 0.35);
+  --knob: #14120f;
+  --danger: #ff8a75;
   --warn: #ffd166;
+  --radius: 10px;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+button, input, select, textarea { font: inherit; letter-spacing: inherit; }
 html, body, #app { height: 100%; margin: 0; }
 body {
   background: var(--bg);
   color: var(--text);
-  font: 15px/1.4 'Helvetica Neue', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font: 16px/1.4 'Barlow Semi Condensed', system-ui, sans-serif;
+  letter-spacing: 0.01em;
+  -webkit-tap-highlight-color: transparent;
 }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 button:disabled { opacity: 0.45; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-thumb { background: #6b6c70; border-radius: 4px; }
+::-webkit-scrollbar-thumb { background: #5a5249; border-radius: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
 
 /* M and N marks: a preset compared with the original set (the preset list and the Arrange dialog) */
 .mark { font-size: 0.7rem; font-weight: 600; padding: 0 5px; border-radius: 3px; }
 .mark.modified { background: #b8860b; color: #111; }
 .mark.new { background: #3a7bd5; color: #fff; }
+
+/* Touch screens: bigger targets for fingers. */
+@media (pointer: coarse) {
+  button, select, .btn { min-height: 40px; }
+}

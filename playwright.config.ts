@@ -17,7 +17,7 @@ export default defineConfig({
   projects: [
     { name: 'e2e', testMatch: /(editor|editing|arrange|pedal)\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
     // The Android app (android/): the same pedal tests through its USB bridge, plus its own (android-bridge.spec.ts).
-    { name: 'android', testMatch: /(editing|arrange|pedal|android-bridge|android-es)\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
+    { name: 'android', testMatch: /(editing|arrange|pedal|android-bridge|android-es|android-live)\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
     { name: 'phone', testMatch: /phone\.spec\.ts/, use: { ...devices['Pixel 7'] } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1920, height: 1080 } } },
   ],

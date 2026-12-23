@@ -11,6 +11,7 @@
   import WelcomeDialog, { firstInSession, termsAccepted } from './components/WelcomeDialog.svelte';
   import DesktopOnly, { isPhone } from './components/DesktopOnly.svelte';
   import Toggle from './components/Toggle.svelte';
+  import LiveMode from './components/LiveMode.svelte';
   import { catalog, expTarget, rawFraction } from './lib/catalog';
   import { GE150Pro } from './lib/device';
   import { paddedLabel, PRESET_COUNT, presetLabel, type Preset } from './lib/protocol/preset';
@@ -114,6 +115,9 @@
   let pendingSwitch: number | null = $state(null);
 
   /** Switch presets; with unsaved changes, ask first (switching discards them, on the pedal too). */
+  let showLive = $state(false);
+  let importInput: HTMLInputElement | undefined = $state();
+
   function goTo(index: number) {
     if (editor.dirty) pendingSwitch = index;
     else editor.select(index);
@@ -190,6 +194,15 @@
     <button class="box icon" title="Store preset to device" aria-label="Store preset" disabled={!editor.live} onclick={store}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h13l3 3v13H4z" /><path d="M8 4v5h8V4M7 20v-6h10v6" /></svg>
     </button>
+    <button class="box labeled" title="Cargar un archivo .mo en el preset actual (no se guarda hasta que guardes)" disabled={!editor.live} onclick={() => importInput?.click()}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
+      <span>Importar</span>
+    </button>
+    <input bind:this={importInput} type="file" accept=".mo,application/json" hidden onchange={importFile} />
+    <button class="box labeled live-btn" title="Botones grandes para cambiar de preset mientras tocas" disabled={!editor.online} onclick={() => (showLive = true)}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="7.5" height="6" rx="1" /><rect x="13.5" y="5" width="7.5" height="6" rx="1" /><rect x="3" y="14" width="7.5" height="6" rx="1" /><rect x="13.5" y="14" width="7.5" height="6" rx="1" /></svg>
+      <span>En vivo</span>
+    </button>
 
     <div
       class="box rhythm"
@@ -236,6 +249,9 @@
     </button>
   </header>
 
+  {#if showLive}
+    <LiveMode onselect={goTo} onclose={() => (showLive = false)} />
+  {/if}
   {#if showSystem}
     <SystemPanel onclose={() => (showSystem = false)} />
   {/if}
@@ -416,11 +432,25 @@
   }
   .box {
     background: var(--well);
-    border-radius: 4px;
+    border-radius: var(--radius);
     border: none;
     height: 56px;
     display: flex;
     align-items: center;
+  }
+  .labeled {
+    gap: 8px;
+    padding: 0 16px;
+    color: var(--text);
+    font-weight: 600;
+  }
+  .labeled svg {
+    width: 22px;
+    height: 22px;
+  }
+  .live-btn:not(:disabled) {
+    background: var(--accent);
+    color: var(--on-accent);
   }
   .preset-nav {
     width: min(460px, 100%);
@@ -731,7 +761,7 @@
     justify-content: space-evenly;
     background: var(--tab);
     border: 3px solid transparent;
-    border-radius: 8px;
+    border-radius: var(--radius);
     color: var(--muted);
     font-weight: 600;
     font-size: 1.05rem;
@@ -740,8 +770,23 @@
   .mod.on {
     color: var(--accent);
   }
+  .mod::after {
+    content: '';
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--line);
+  }
+  .mod.on::after {
+    background: var(--accent);
+    box-shadow: 0 0 8px 1px var(--glow);
+  }
   .mod.selected {
     border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--glow);
   }
   .panel-wrap {
     flex: 1;

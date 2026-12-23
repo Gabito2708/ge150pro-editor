@@ -72,7 +72,7 @@
     width: 20px;
     height: 20px;
     border-radius: 50%;
-    background: #1d1e20;
+    background: var(--knob);
     border: 3px solid var(--accent);
   }
   @media (max-width: 640px) {
@@ -108,6 +108,17 @@
     .stepper button {
       font-size: 1.1rem;
       padding: 8px 0;
+    }
+  }
+  /* Touch screens: a bigger knob and track to grab with a finger. */
+  @media (pointer: coarse) {
+    input[type='range'] {
+      height: 8px;
+    }
+    input[type='range']::-webkit-slider-thumb {
+      width: 30px;
+      height: 30px;
+      border-width: 4px;
     }
   }
 </style>
