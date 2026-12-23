@@ -115,6 +115,8 @@
   let pendingSwitch: number | null = $state(null);
 
   /** Switch presets; with unsaved changes, ask first (switching discards them, on the pedal too). */
+  // The Android app (android/): it shows a connect screen until the first connection.
+  const inApp = typeof window !== 'undefined' && 'AndroidHid' in window;
   let showLive = $state(false);
   let importInput: HTMLInputElement | undefined = $state();
 
@@ -184,8 +186,30 @@
 {#if phone}
   <DesktopOnly oncontinue={showAnyway} />
 {:else}
-<div class="app">
+<div class="app" class:fresh={inApp && !editor.demo && !editor.device && editor.loaded === 0}>
+  {#if inApp}
+  <section class="hello" aria-labelledby="hello-title">
+    <svg class="hello-pedal" viewBox="0 0 120 80" aria-hidden="true">
+      <rect x="4" y="10" width="112" height="62" rx="8" />
+      <rect class="scr" x="44" y="20" width="32" height="20" rx="2" />
+      <circle class="led" cx="20" cy="24" r="4" /><circle cx="100" cy="24" r="4" />
+      <circle class="sw" cx="24" cy="56" r="8" /><circle class="sw" cx="96" cy="56" r="8" />
+      <path d="M60 10V2" />
+    </svg>
+    <h1 id="hello-title">Conecta tu GE150 Pro</h1>
+    <p>Enciende el pedal y únelo a este dispositivo con un cable USB-C de datos.</p>
+    {#if editor.status === 'connecting'}
+      <p class="muted">Conectando…</p>
+    {:else}
+      <button class="connect big" onclick={() => editor.connect()}>Conectar pedal</button>
+    {/if}
+    {#if editor.error || notice}<p class="error" role="alert">{editor.error || notice}</p>{/if}
+    <p class="hello-links"><a class="demo-link" href="./?demo">Probar sin pedal (demo)</a> <button class="linkish" onclick={showAbout}>Acerca de</button></p>
+  </section>
+  {/if}
+
   <header class="top">
+    <span class="brand">GE150 Pro</span>
     <div class="box preset-nav">
       <button class="arrow" aria-label="Previous preset" disabled={!editor.online} onclick={() => goTo(editor.neighbor(-1))}>◀</button>
       <button class="pname" title="Rename" disabled={!editor.live} onclick={rename}>{editor.live?.name ?? 'GE150 PRO'}{editor.dirty ? ' *' : ''}</button>
@@ -238,13 +262,13 @@
     {:else if editor.status === 'loading'}
       <span class="muted">Loading {editor.loaded}/{PRESET_COUNT}</span>
     {/if}
-    <button class="box icon" aria-label="About, factory presets and terms of use" title="About, factory presets and terms of use" onclick={showAbout}>
+    <button class="box icon sys" aria-label="About, factory presets and terms of use" title="About, factory presets and terms of use" onclick={showAbout}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>
     </button>
-    <button class="box icon" aria-label="Tools and USB log" title="Tools and USB log" aria-expanded={showSettings} onclick={() => (showSettings = !showSettings)}>
+    <button class="box icon sys" aria-label="Tools and USB log" title="Tools and USB log" aria-expanded={showSettings} onclick={() => (showSettings = !showSettings)}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
     </button>
-    <button class="box icon" aria-label="System settings" title="System settings" onclick={() => (showSystem = true)}>
+    <button class="box icon sys" aria-label="System settings" title="System settings" onclick={() => (showSystem = true)}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linejoin="round" d="M19.26 9.75 L21.80 10.01 L21.80 13.99 L19.26 14.25 L18.72 15.55 L20.33 17.53 L17.53 20.33 L15.55 18.72 L14.25 19.26 L13.99 21.80 L10.01 21.80 L9.75 19.26 L8.45 18.72 L6.47 20.33 L3.67 17.53 L5.28 15.55 L4.74 14.25 L2.20 13.99 L2.20 10.01 L4.74 9.75 L5.28 8.45 L3.67 6.47 L6.47 3.67 L8.45 5.28 L9.75 4.74 L10.01 2.20 L13.99 2.20 L14.25 4.74 L15.55 5.28 L17.53 3.67 L20.33 6.47 L18.72 8.45 Z" /><circle cx="12" cy="12" r="3" /></svg>
     </button>
   </header>
@@ -438,6 +462,75 @@
     display: flex;
     align-items: center;
   }
+  .hello,
+  .brand {
+    display: none;
+  }
+  .fresh .top,
+  .fresh .body,
+  .fresh .pedal-notice,
+  .fresh .settings,
+  .fresh > .error {
+    display: none;
+  }
+  .fresh .hello {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 32px 24px;
+    text-align: center;
+  }
+  .hello h1 {
+    margin: 8px 0 0;
+    font-size: 2.2rem;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+  .hello p {
+    margin: 0;
+    max-width: 30em;
+    color: var(--muted);
+    font-size: 1.1rem;
+  }
+  .hello-pedal {
+    width: 160px;
+    fill: var(--panel);
+    stroke: var(--line);
+    stroke-width: 2;
+  }
+  .hello-pedal .scr {
+    fill: var(--well);
+  }
+  .hello-pedal .led {
+    fill: var(--accent);
+    stroke: none;
+    filter: drop-shadow(0 0 4px var(--accent));
+  }
+  .hello-pedal .sw {
+    fill: var(--well);
+  }
+  .connect.big {
+    font-size: 1.25rem;
+    padding: 14px 34px;
+    border-radius: var(--radius);
+    margin-top: 6px;
+  }
+  .hello-links {
+    display: flex;
+    gap: 22px;
+    align-items: center;
+    margin-top: 8px !important;
+  }
+  .linkish {
+    background: none;
+    border: none;
+    color: var(--muted);
+    text-decoration: underline;
+    padding: 0;
+  }
   .labeled {
     gap: 8px;
     padding: 0 16px;
@@ -587,15 +680,17 @@
     gap: 20px;
     margin: 4px 24px 12px;
     padding: 14px 20px;
-    background: var(--warn);
-    color: #1b1b1b;
+    background: var(--panel);
+    color: var(--text);
     font-size: 1.05rem;
-    font-weight: 600;
-    border-radius: 6px;
+    font-weight: 500;
+    border-left: 4px solid var(--accent);
+    border-radius: var(--radius);
   }
   .pedal-notice::before {
     content: '⚠';
-    font-size: 1.6rem;
+    font-size: 1.4rem;
+    color: var(--accent);
   }
   .pedal-notice span {
     flex: 1;
@@ -603,6 +698,11 @@
   .pedal-notice button {
     min-width: 5rem;
     font-weight: 600;
+    background: var(--accent);
+    color: var(--on-accent);
+    border: none;
+    border-radius: var(--radius);
+    padding: 8px 16px;
   }
   .error {
     color: var(--danger);
@@ -867,11 +967,28 @@
     .icon {
       width: 48px;
     }
+    .brand {
+      display: block;
+      order: -2;
+      flex: 1;
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .sys {
+      order: -1;
+      width: 44px;
+      height: 44px;
+    }
     .preset-nav {
       width: 100%;
     }
     .rhythm {
-      flex: 1;
+      flex: 1 1 140px;
+      padding-inline: 12px;
+    }
+    .exp {
+      flex: 1 1 200px !important;
     }
     .rhythm dl {
       font-size: 0.85rem;

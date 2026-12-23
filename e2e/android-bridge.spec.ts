@@ -12,7 +12,8 @@ test('without permission yet, Connect device asks Android for it and then loads 
   await page.goto('./');
   await expect(page.locator('.presets li')).toHaveCount(200); // the list exists before connecting
   expect(await received(page)).toEqual([]); // nothing sent before permission
-  await page.getByRole('button', { name: 'Connect device' }).first().click();
+  // Before the first connection the app shows its connect screen.
+  await page.getByRole('button', { name: 'Conectar pedal' }).click();
   await expect(page.locator('.pname')).toHaveText('Clean 2');
   expect(await page.evaluate('window.__javaLog')).toContain('requestPermission');
   expect((await received(page)).slice(0, 5).map((m) => m.cmd)).toEqual([0x31, 0xa0, 0xc1, 0x8c, 0xb0]);

@@ -1,17 +1,17 @@
 /* Amp-panel theme: warm charcoal like tolex, cream like faceplate print, amber like a glowing tube or the pedal's LEDs. */
 :root {
-  --bg: #24211e;
-  --panel: #302c28;
-  --well: #1a1815;
-  --tab: #2b2824;
-  --hover: #3a352f;
-  --line: #4d463e;
-  --text: #f0e7d6;
-  --muted: #a99f8d;
-  --accent: #f2a93b;
+  --bg: #1b1a18;
+  --panel: #282623;
+  --well: #121110;
+  --tab: #22201d;
+  --hover: #34312c;
+  --line: #423e38;
+  --text: #f7f0e4;
+  --muted: #b8af9e;
+  --accent: #ffb23c;
   --on-accent: #2b1900;
-  --glow: rgb(242 169 59 / 0.35);
-  --knob: #14120f;
+  --glow: rgb(255 178 60 / 0.35);
+  --knob: #0f0e0d;
   --danger: #ff8a75;
   --warn: #ffd166;
   --radius: 10px;
