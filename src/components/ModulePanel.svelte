@@ -4,6 +4,7 @@
   import type { ModuleState } from '../lib/protocol/preset';
   import Toggle from './Toggle.svelte';
   import Knob from './Knob.svelte';
+  import Fader from './Fader.svelte';
 
   let { slot, mod, onchange }: { slot: number; mod: ModuleState; onchange: (m: ModuleState) => void } = $props();
 
@@ -19,7 +20,7 @@
   }
 
   // What the controls look like: a stompbox for effects, an amp head for amps, a speaker cabinet for cabs.
-  const SLOT_FACE = ['pedal', 'pedal', 'amp', 'cab', 'pedal', 'pedal', 'pedal', 'pedal', 'pedal'] as const;
+  const SLOT_FACE = ['pedal', 'pedal', 'amp', 'cab', 'pedal', 'eq', 'pedal', 'pedal', 'pedal'] as const;
   const face = $derived(SLOT_FACE[slot] ?? 'pedal');
   // Enclosure colour per kind of effect, as stompboxes are coloured by what they do.
   const PEDAL_COLOR = ['#2f7f8a', '#c4521d', '', '', '#5b5f66', '#9aa0a6', '#6d4aa3', '#2f5fa8', '#2c7a5a'];
@@ -32,6 +33,24 @@
     return m ? Math.min(4, Number(m[1])) : 2;
   });
   const idOf = (p: ParamSpec) => `p-${slot}-${p.pos}`;
+  // Graphic EQ: the boost/cut bands are faders; anything else (the custom EQ's frequencies) stays a knob.
+  const bands = $derived(knobs.filter((p) => p.min < 0));
+  const others = $derived(knobs.filter((p) => p.min >= 0));
+  // The EQ curve on the little screen: a smooth line through the bands' levels.
+  const curve = $derived.by(() => {
+    const n = bands.length;
+    if (!n) return '';
+    const pts = bands.map((p, i) => [((i + 0.5) / n) * 300, 70 - rawFraction(p, mod.values[p.pos]) * 60 + 0] as const);
+    const all = [[0, pts[0][1]] as const, ...pts, [300, pts[n - 1][1]] as const];
+    let d = `M${all[0][0]},${all[0][1]}`;
+    for (let i = 0; i < all.length - 1; i++) {
+      const p0 = all[Math.max(0, i - 1)], p1 = all[i], p2 = all[i + 1], p3 = all[Math.min(all.length - 1, i + 2)];
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+      const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      d += ` C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0]},${p2[1].toFixed(1)}`;
+    }
+    return d;
+  });
 
   let list: HTMLOListElement | undefined = $state();
   $effect(() => {
@@ -100,6 +119,33 @@
           {/each}
         </div>
         <span class="cab-badge">{model?.name ?? ''}</span>
+      </div>
+    {:else if face === 'eq'}
+      <div class="geq" class:off={!mod.on}>
+        <div class="geq-screen" aria-hidden="true">
+          <svg viewBox="0 0 300 80" preserveAspectRatio="none">
+            <line class="grid0" x1="0" y1="40" x2="300" y2="40" />
+            <line class="grid" x1="0" y1="10" x2="300" y2="10" /><line class="grid" x1="0" y1="70" x2="300" y2="70" />
+            <path class="curve" d={curve} />
+          </svg>
+          <span class="geq-name">{model?.name ?? ''}</span>
+        </div>
+        <div class="geq-faders">
+          {#each bands as p (p.name)}
+            <Fader {p} value={mod.values[p.pos]} id={idOf(p)} onset={(v) => setValue(p, v)} />
+          {/each}
+        </div>
+        {#if others.length}
+          <div class="knob-row geq-knobs">
+            {#each others as p (p.name)}
+              <Knob {p} value={mod.values[p.pos]} id={idOf(p)} look="small" onset={(v) => setValue(p, v)} />
+            {/each}
+          </div>
+        {/if}
+        <div class="pedal-foot">
+          <span class="led" aria-hidden="true"></span>
+          <button class="footswitch" aria-pressed={mod.on} aria-label="Encender o apagar {slotCatalog.name}" onclick={() => onchange({ ...mod, on: !mod.on })}></button>
+        </div>
       </div>
     {:else}
       <div class="pedal" class:off={!mod.on} style="--enc: {pedalColor}">
@@ -569,5 +615,76 @@
       flex: none;
       max-height: 420px;
     }
+  }
+  /* Graphic EQ: a light metal pedal with a little screen showing the curve, and one fader per band. */
+  .geq {
+    --ink: #1f1d1a;
+    align-self: center;
+    width: min(100%, 620px);
+    background: linear-gradient(160deg, #e9e6e0, #bdb9b1 60%, #a9a59d);
+    border-radius: 18px;
+    padding: 18px 16px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    box-shadow:
+      inset 0 2px 0 rgb(255 255 255 / 0.6),
+      inset 0 -6px 12px rgb(0 0 0 / 0.2),
+      0 10px 24px rgb(0 0 0 / 0.45);
+  }
+  .geq-screen {
+    position: relative;
+    width: 100%;
+    height: 96px;
+    background: #10100f;
+    border-radius: 8px;
+    border: 3px solid #4a4743;
+    overflow: hidden;
+  }
+  .geq-screen svg {
+    width: 100%;
+    height: 100%;
+  }
+  .geq-screen .grid,
+  .geq-screen .grid0 {
+    stroke: #2f2d29;
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+  .geq-screen .grid0 {
+    stroke: #4a4640;
+  }
+  .geq-screen .curve {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 3;
+    vector-effect: non-scaling-stroke;
+    filter: drop-shadow(0 0 4px var(--glow));
+  }
+  .geq-name {
+    position: absolute;
+    left: 10px;
+    top: 6px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #8e877b;
+    letter-spacing: 0.05em;
+  }
+  .geq-faders {
+    display: flex;
+    width: 100%;
+    justify-content: space-around;
+    gap: 4px;
+  }
+  .geq .led {
+    background: #3b1210;
+  }
+  .geq:not(.off) .led {
+    background: #ff3b2f;
+    box-shadow: 0 0 12px 3px rgb(255 59 47 / 0.6);
+  }
+  .geq-knobs :global(.stepper) {
+    background: rgb(0 0 0 / 0.6);
   }
 </style>
