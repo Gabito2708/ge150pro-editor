@@ -3,6 +3,7 @@
   import { catalog, formatValue, rawFraction, rawRange, type ParamSpec } from '../lib/catalog';
   import type { ModuleState } from '../lib/protocol/preset';
   import Toggle from './Toggle.svelte';
+  import Knob from './Knob.svelte';
 
   let { slot, mod, onchange }: { slot: number; mod: ModuleState; onchange: (m: ModuleState) => void } = $props();
 
@@ -16,6 +17,21 @@
     values[p.pos] = Math.max(min, Math.min(max, raw));
     if (values[p.pos] !== mod.values[p.pos]) onchange({ ...mod, values });
   }
+
+  // What the controls look like: a stompbox for effects, an amp head for amps, a speaker cabinet for cabs.
+  const SLOT_FACE = ['pedal', 'pedal', 'amp', 'cab', 'pedal', 'pedal', 'pedal', 'pedal', 'pedal'] as const;
+  const face = $derived(SLOT_FACE[slot] ?? 'pedal');
+  // Enclosure colour per kind of effect, as stompboxes are coloured by what they do.
+  const PEDAL_COLOR = ['#2f7f8a', '#c4521d', '', '', '#5b5f66', '#9aa0a6', '#6d4aa3', '#2f5fa8', '#2c7a5a'];
+  const pedalColor = $derived(PEDAL_COLOR[slot] || '#5b5f66');
+  const knobs = $derived((model?.params ?? []).filter((p) => p.kind !== 'enum'));
+  const selectors = $derived((model?.params ?? []).filter((p) => p.kind === 'enum'));
+  // Speakers in the cabinet's name: "412" is four 12-inch speakers, "112" one.
+  const speakers = $derived.by(() => {
+    const m = /(\d)(1[02])\b/.exec(model?.name ?? '');
+    return m ? Math.min(4, Number(m[1])) : 2;
+  });
+  const idOf = (p: ParamSpec) => `p-${slot}-${p.pos}`;
 
   let list: HTMLOListElement | undefined = $state();
   $effect(() => {
@@ -44,35 +60,62 @@
   <div class="params">
     <h3>{slotCatalog.name} &nbsp;-&nbsp; {model ? `${pad(mod.type + 1)}: ${model.name}` : `unknown model ${mod.type}`}</h3>
 
-    <div class="sliders">
-      {#each model?.params ?? [] as p, i (p.name)}
-        <div class="param">
-          <label for="p-{slot}-{i}">{p.name}</label>
-          {#if p.kind === 'enum'}
-            <select id="p-{slot}-{i}" value={mod.values[p.pos]} onchange={(e) => setValue(p, Number(e.currentTarget.value))}>
-              {#each p.options as opt, oi (oi)}
-                <option value={oi}>{opt}</option>
-              {/each}
-            </select>
-          {:else}
-            <input
-              id="p-{slot}-{i}"
-              type="range"
-              min={rawRange(p)[0]}
-              max={rawRange(p)[1]}
-              value={mod.values[p.pos]}
-              style="--fill: {rawFraction(p, mod.values[p.pos]) * 100}%"
-              oninput={(e) => setValue(p, Number(e.currentTarget.value))}
-            />
-          {/if}
-          <div class="stepper">
-            <button aria-label="Decrease {p.name}" onclick={() => setValue(p, mod.values[p.pos] - 1)}>◀</button>
-            <output>{formatValue(p, mod.values[p.pos])}</output>
-            <button aria-label="Increase {p.name}" onclick={() => setValue(p, mod.values[p.pos] + 1)}>▶</button>
-          </div>
-        </div>
+    {#snippet selectorList()}
+      {#each selectors as p (p.name)}
+        <label class="selector">
+          <span>{p.name}</span>
+          <select id={idOf(p)} value={mod.values[p.pos]} onchange={(e) => setValue(p, Number(e.currentTarget.value))}>
+            {#each p.options as opt, oi (oi)}
+              <option value={oi}>{opt}</option>
+            {/each}
+          </select>
+        </label>
       {/each}
-    </div>
+    {/snippet}
+
+    {#if face === 'amp'}
+      <div class="amp" class:off={!mod.on}>
+        <div class="amp-top"><span class="amp-logo">{model?.name ?? ''}</span></div>
+        <div class="amp-plate">
+          <div class="knob-row">
+            {#each knobs as p (p.name)}
+              <Knob {p} value={mod.values[p.pos]} id={idOf(p)} look="amp" onset={(v) => setValue(p, v)} />
+            {/each}
+          </div>
+          <button class="jewel-switch" aria-pressed={mod.on} aria-label="Encender o apagar {slotCatalog.name}" onclick={() => onchange({ ...mod, on: !mod.on })}>
+            <span class="jewel" aria-hidden="true"></span>
+            <span>{mod.on ? 'ON' : 'OFF'}</span>
+          </button>
+        </div>
+      </div>
+    {:else if face === 'cab'}
+      <div class="cab" class:off={!mod.on}>
+        <div class="grille" style="--n: {speakers}">
+          {#each Array(speakers) as _, i (i)}<span class="speaker" aria-hidden="true"></span>{/each}
+        </div>
+        <div class="cab-plate">
+          {@render selectorList()}
+          {#each knobs as p (p.name)}
+            <Knob {p} value={mod.values[p.pos]} id={idOf(p)} look="small" onset={(v) => setValue(p, v)} />
+          {/each}
+        </div>
+        <span class="cab-badge">{model?.name ?? ''}</span>
+      </div>
+    {:else}
+      <div class="pedal" class:off={!mod.on} style="--enc: {pedalColor}">
+        <div class="knob-row">
+          {#each knobs as p (p.name)}
+            <Knob {p} value={mod.values[p.pos]} id={idOf(p)} onset={(v) => setValue(p, v)} />
+          {/each}
+        </div>
+        {#if selectors.length}<div class="selectors">{@render selectorList()}</div>{/if}
+        <div class="pedal-name">{model?.name ?? ''}</div>
+        <div class="pedal-foot">
+          <span class="led" aria-hidden="true"></span>
+          <button class="footswitch" aria-pressed={mod.on} aria-label="Encender o apagar {slotCatalog.name}" onclick={() => onchange({ ...mod, on: !mod.on })}></button>
+        </div>
+      </div>
+    {/if}
   </div>
 </div>
 
@@ -288,6 +331,243 @@
       width: 30px;
       height: 30px;
       border-width: 4px;
+    }
+  }
+  /* --- Device faces ------------------------------------------------------------------------------------- */
+  .knob-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 14px 10px;
+  }
+  .selector {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--ink, var(--text));
+  }
+  .selector select {
+    background: #0e0d0c;
+    color: #fff4dc;
+    border: 1px solid #3d3933;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-weight: 600;
+    min-width: 7rem;
+  }
+  .off {
+    filter: saturate(0.35) brightness(0.7);
+  }
+
+  /* Stompbox: a coloured metal box, the knobs on top, the name printed, LED and footswitch at the bottom. */
+  .pedal {
+    --ink: #fff7e8;
+    align-self: center;
+    width: min(100%, 520px);
+    background:
+      linear-gradient(160deg, rgb(255 255 255 / 0.16), transparent 40%),
+      var(--enc);
+    border-radius: 18px;
+    padding: 22px 18px 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    box-shadow:
+      inset 0 2px 0 rgb(255 255 255 / 0.25),
+      inset 0 -6px 12px rgb(0 0 0 / 0.35),
+      0 10px 24px rgb(0 0 0 / 0.45);
+  }
+  .selectors {
+    display: flex;
+    gap: 12px;
+  }
+  .pedal-name {
+    font-size: 1.7rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--ink);
+    text-shadow: 0 1px 0 rgb(0 0 0 / 0.35);
+    text-align: center;
+    line-height: 1.1;
+  }
+  .pedal-foot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .led {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #3b1210;
+    border: 1px solid rgb(0 0 0 / 0.5);
+  }
+  .pedal:not(.off) .led {
+    background: #ff3b2f;
+    box-shadow: 0 0 12px 3px rgb(255 59 47 / 0.6);
+  }
+  .footswitch {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    border: 3px solid #8e9296;
+    background: radial-gradient(circle at 35% 30%, #f2f3f4, #a8acb0 45%, #6c7074);
+    box-shadow:
+      0 4px 0 #3d4044,
+      0 6px 12px rgb(0 0 0 / 0.5);
+    min-height: 0;
+  }
+  .footswitch:active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 #3d4044;
+  }
+
+  /* Amp head: tolex frame, a dark strip with the model name, a gold control plate. */
+  .amp {
+    --ink: #2a2116;
+    align-self: center;
+    width: min(100%, 760px);
+    background: repeating-linear-gradient(45deg, #1b1a18 0 2px, #151412 2px 4px);
+    border-radius: 14px;
+    padding: 14px;
+    box-shadow: 0 10px 24px rgb(0 0 0 / 0.5);
+  }
+  .amp-top {
+    background: repeating-linear-gradient(90deg, #2b2620 0 3px, #221e19 3px 6px);
+    border: 2px solid #3c352c;
+    border-radius: 6px;
+    height: 70px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .amp-logo {
+    font-size: 2rem;
+    font-weight: 700;
+    font-style: italic;
+    color: #efe1bf;
+    letter-spacing: 0.03em;
+    text-shadow: 0 2px 0 #000;
+  }
+  .amp-plate {
+    margin-top: 12px;
+    background: linear-gradient(180deg, #e3cf98, #c9ad6d 55%, #b39457);
+    border-radius: 6px;
+    padding: 16px 14px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 14px 24px;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6);
+  }
+  .amp-plate :global(.stepper) {
+    background: rgb(30 22 10 / 0.75);
+  }
+  .jewel-switch {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    background: none;
+    border: none;
+    color: var(--ink);
+    font-weight: 700;
+    min-height: 0;
+  }
+  .jewel {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #8a2a20, #3a0d08);
+    border: 3px solid #8a7650;
+  }
+  .amp:not(.off) .jewel {
+    background: radial-gradient(circle at 40% 35%, #ffd27a, #ff4a1c 60%, #a31b05);
+    box-shadow: 0 0 16px 4px rgb(255 90 30 / 0.55);
+  }
+
+  /* Speaker cabinet: grille cloth with the speakers showing through, a plate for the mic and power amp. */
+  .cab {
+    --ink: #efe6d6;
+    position: relative;
+    align-self: center;
+    width: min(100%, 620px);
+    background: #161513;
+    border-radius: 12px;
+    padding: 14px;
+    box-shadow: 0 10px 24px rgb(0 0 0 / 0.5);
+  }
+  .grille {
+    display: grid;
+    grid-template-columns: repeat(min(var(--n), 2), 1fr);
+    gap: 12px;
+    padding: 16px;
+    border-radius: 6px;
+    background:
+      repeating-linear-gradient(45deg, rgb(255 255 255 / 0.06) 0 2px, transparent 2px 5px),
+      repeating-linear-gradient(-45deg, rgb(0 0 0 / 0.25) 0 2px, transparent 2px 5px),
+      #4b4437;
+    justify-items: center;
+  }
+  .speaker {
+    width: min(100%, 150px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle, #1b1a18 0 12%, #2c2a26 13% 22%, rgb(0 0 0 / 0.35) 23% 70%, rgb(0 0 0 / 0.15) 71%);
+    opacity: 0.8;
+  }
+  .cab-plate {
+    margin-top: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 14px;
+    background: #222;
+    border-radius: 6px;
+    padding: 12px;
+  }
+  .cab-badge {
+    position: absolute;
+    top: 22px;
+    left: 26px;
+    background: #d8cbb0;
+    color: #1d1a15;
+    font-weight: 700;
+    font-size: 0.85rem;
+    padding: 3px 8px;
+    border-radius: 3px;
+  }
+  @media (max-width: 600px) {
+    .pedal {
+      padding: 18px 10px 14px;
+    }
+    .pedal-name {
+      font-size: 1.35rem;
+    }
+    .amp-logo {
+      font-size: 1.5rem;
+    }
+    .amp-plate {
+      gap: 12px 8px;
+      padding: 12px 6px 10px;
+    }
+  }
+  /* Tablets and phones: the page scrolls, so the model list gets its own height instead of the whole list's. */
+  @media (max-width: 1100px) {
+    .panel {
+      height: auto;
+      align-items: start;
+    }
+    ol {
+      flex: none;
+      max-height: 420px;
     }
   }
 </style>
