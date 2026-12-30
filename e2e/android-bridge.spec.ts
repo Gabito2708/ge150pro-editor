@@ -32,13 +32,13 @@ test('an exported preset goes to the app to be saved, not to a browser download'
   expect(downloaded).toBe(false);
 });
 
-test('unplugging and plugging back in reconnects', async ({ page }) => {
+test('unplugging and plugging back in reconnects by itself', async ({ page }) => {
   await fakePedal(page, { current: 1 });
   await page.goto('./');
   await expect(page.locator('.pname')).toHaveText('Clean 1');
   await page.evaluate('window.__pedal.unplug()');
   await expect(page.getByText('The pedal is not connected.')).toBeVisible();
   await page.evaluate('window.__pedal.plug()');
-  await page.getByRole('button', { name: 'Connect device' }).first().click();
   await expect(page.getByText('The pedal is not connected.')).toBeHidden();
+  await expect(page.locator('.pname')).toHaveText('Clean 1');
 });

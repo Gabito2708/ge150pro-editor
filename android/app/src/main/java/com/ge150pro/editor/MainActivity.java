@@ -228,6 +228,7 @@ public class MainActivity extends Activity {
         in = epIn;
         out = epOut;
         startReader();
+        keepScreenOn(true);
         return "";
     }
 
@@ -258,6 +259,15 @@ public class MainActivity extends Activity {
         intf = null;
         in = null;
         out = null;
+        keepScreenOn(false);
+    }
+
+    /** While the pedal is open the screen stays on, so a long write or read-back is not cut off by the screen lock. */
+    private void keepScreenOn(boolean on) {
+        main.post(() -> {
+            if (on) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
     }
 
     private void startReader() {

@@ -80,6 +80,11 @@
     editor.loadOriginal();
     if (new URLSearchParams(location.search).has('demo')) return editor.loadDemo();
     if (supported) await editor.connect(true);
+    // In the Android app, plugging the pedal back in reconnects by itself (the app already has the USB permission).
+    if (inApp)
+      navigator.hid.addEventListener('connect', () => {
+        if (!editor.device && !editor.busy && editor.status !== 'connecting') editor.connect(true);
+      });
     // no pedal at the start of a browser session: the About panel says what this is and what to do (the first-visit
     // panel, when it shows, counts as that)
     if (!editor.device && firstInSession() && !showWelcome) showAbout();
