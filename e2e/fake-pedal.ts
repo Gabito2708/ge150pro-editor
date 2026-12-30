@@ -18,6 +18,8 @@ export interface PedalOptions {
   busy?: boolean;
   /** The pedal's current preset at connect (1-based). */
   current?: number;
+  /** In the second preset dump, lose one report inside these presets (1-based), as a flaky USB link does. */
+  damageSecondDump?: number[];
 }
 
 export interface PedalMessage {
@@ -76,7 +78,9 @@ function simulate({
   absent = false,
   busy = false,
   current = 1,
+  damageSecondDump = [],
 }: PedalOptions & { bodies: number[][] }) {
+  let dumps = 0;
   const crcTable = Array.from({ length: 256 }, (_, i) => {
     let c = i << 8;
     for (let k = 0; k < 8; k++)
@@ -135,9 +139,10 @@ function simulate({
     setTimeout(flush, 0);
   }
   /** One message, in 64-byte reports: [n][n bytes][padding], each message starting a new report. */
-  function reply(cmd: number, payload: number[] = []) {
+  function reply(cmd: number, payload: number[] = [], loseOne = false) {
     const stream = frame(cmd, payload);
     for (let o = 0; o < stream.length; o += 63) {
+      if (loseOne && o === 63) continue;
       const chunk = stream.slice(o, o + 63);
       const report = new Uint8Array(64);
       report[0] = chunk.length;
@@ -165,7 +170,8 @@ function simulate({
       reply(0x12, u16(0));
       reply(0x11, u16(0, 0x27dd, 32, 0, 32, 0, 32, 0, 0));
     } else if (cmd === 0xa0) {
-      for (const b of presets) reply(0x20, b);
+      dumps++;
+      presets.forEach((b, k) => reply(0x20, b, dumps === 2 && damageSecondDump.includes(k + 1)));
     } else if (cmd === 0xc1) {
       reply(0x4d, Array(40).fill(0));
       reply(

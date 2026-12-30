@@ -59,6 +59,14 @@ export class CrcError extends Error {}
 /** Reassembles input reports into messages. Ignores stale bytes after each report's length byte. */
 export class Reassembler {
   private buf = new Uint8Array(0);
+  /** Messages that arrived damaged since the last takeBad(); they were dropped. */
+  private bad: string[] = [];
+
+  takeBad(): string[] {
+    const b = this.bad;
+    this.bad = [];
+    return b;
+  }
 
   /** Feed one input report; returns every message completed by it. */
   push(report: Uint8Array): Message[] {
@@ -80,7 +88,12 @@ export class Reassembler {
       if (this.buf.length < len + 6) break;
       const msg = this.buf.subarray(0, len + 6);
       const crc = (msg[4 + len] << 8) | msg[5 + len];
-      if (crc16(msg.subarray(2, 4 + len)) !== crc) throw new CrcError(`bad CRC for cmd 0x${msg[4].toString(16)}`);
+      if (crc16(msg.subarray(2, 4 + len)) !== crc) {
+        // A report went missing inside this message: drop it and carry on with the next one.
+        this.bad.push(`bad CRC for cmd 0x${msg[4].toString(16)}`);
+        this.buf = this.buf.slice(len + 6);
+        continue;
+      }
       out.push({ cmd: msg[4], payload: msg.slice(5, 4 + len) });
       this.buf = this.buf.slice(len + 6);
     }

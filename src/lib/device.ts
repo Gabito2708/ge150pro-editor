@@ -33,6 +33,8 @@ export interface DeviceEvents {
   spillOver: (on: boolean) => void;
   message: (m: Message, dir: 'in' | 'out') => void;
   disconnect: () => void;
+  /** A message arrived damaged (a report lost on the way) and was dropped. */
+  corrupt: (detail: string) => void;
   error: (e: Error) => void;
 }
 
@@ -131,6 +133,7 @@ export class GE150Pro {
       this.emit('error', err as Error);
       return;
     }
+    for (const detail of this.rx.takeBad()) this.emit('corrupt', detail);
     for (const m of messages) this.dispatch(m);
   };
 

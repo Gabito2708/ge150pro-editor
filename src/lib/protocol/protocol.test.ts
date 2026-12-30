@@ -56,6 +56,28 @@ describe('frame', () => {
     expect(msgs[0].payload).toEqual(payload);
   });
 
+  it('drops a message that lost a report on the way and keeps the next one', () => {
+    const r = new Reassembler();
+    const report = (b: Uint8Array) => {
+      const out = new Uint8Array(64);
+      out[0] = b.length;
+      out.set(b, 1);
+      return out;
+    };
+    const long = encodeMessage(0x20, new Uint8Array(150).fill(7));
+    expect(r.push(report(long.subarray(0, 63)))).toEqual([]);
+    // the second report is lost; the third arrives
+    expect(r.push(report(long.subarray(126)))).toEqual([]);
+    expect(r.push(report(encodeMessage(0x34, Uint8Array.of(8))))).toEqual([{ cmd: 0x34, payload: Uint8Array.of(8) }]);
+    expect(r.takeBad()).toEqual([]); // lost in the middle: the tail never completes, and the next header resets
+    // a report that arrives twice completes the message with the wrong bytes: dropped, reported, and the next one kept
+    r.push(report(long.subarray(0, 63)));
+    r.push(report(long.subarray(63, 126)));
+    expect(r.push(report(long.subarray(63, 126)))).toEqual([]);
+    expect(r.takeBad()).toEqual(['bad CRC for cmd 0x20']);
+    expect(r.push(report(encodeMessage(0x34, Uint8Array.of(9))))).toEqual([{ cmd: 0x34, payload: Uint8Array.of(9) }]);
+  });
+
   it('ignores stale bytes after the report length', () => {
     // Device input report observed with leftover bytes after n=8.
     const report = new Uint8Array(64);

@@ -136,6 +136,21 @@ test("writing an arrangement stores each changed slot, then reads every preset b
   expect(errors).toEqual([]);
 });
 
+test("a preset damaged on the way during the read-back is asked for again, not reported as a failure", async ({ page }) => {
+  const errors = watchErrors(page);
+  page.on("dialog", (d) => d.accept());
+  await fakePedal(page, { current: 1, damageSecondDump: [3, 150] });
+  await page.goto("./");
+  await expect(page.locator(".presets li")).toHaveCount(200);
+  await page.getByRole("button", { name: "Arrange and back up presets" }).click();
+  await page.locator(".bank-title").nth(0).dragTo(page.locator(".bank-title").nth(1));
+  await writeButton(page).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Write 8 presets" }).click();
+  await expect(page.locator(".progress")).toContainText("8 presets written and read back", { timeout: 40000 });
+  expect((await received(page, 0xa0)).length).toBe(3); // connect, the damaged read-back, and the repeat
+  expect(errors).toEqual([]);
+});
+
 test("a new browser session with the pedal connected opens no About panel", async ({ page }) => {
   await page.addInitScript(() => sessionStorage.clear()); // a new session (after the returning visitor's init)
   await fakePedal(page);

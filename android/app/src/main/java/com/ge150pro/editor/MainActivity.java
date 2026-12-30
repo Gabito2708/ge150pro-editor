@@ -13,6 +13,7 @@ import android.hardware.usb.UsbDeviceConnection;
 import android.hardware.usb.UsbEndpoint;
 import android.hardware.usb.UsbInterface;
 import android.hardware.usb.UsbManager;
+import android.hardware.usb.UsbRequest;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -38,8 +39,10 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.concurrent.TimeoutException;
 
 /**
  * Runs the GE150 Pro Editor (the web app, bundled in assets/www) in a WebView and gives it the pedal over USB.
@@ -263,25 +266,76 @@ public class MainActivity extends Activity {
         reading = true;
         final int gen = generation;
         reader = new Thread(() -> {
-            byte[] buf = new byte[Math.max(REPORT_SIZE, ep.getMaxPacketSize())];
-            // Stops when closed, or when a newer connection has its own reader.
-            while (reading && reader == Thread.currentThread()) {
-                int n;
-                try {
-                    n = c.bulkTransfer(ep, buf, buf.length, 250);
-                } catch (Exception e) {
-                    break;
-                }
-                if (n > 0) {
-                    String b64 = Base64.encodeToString(Arrays.copyOf(buf, n), Base64.NO_WRAP);
-                    final String script = "window.__androidHid && window.__androidHid.report('" + b64 + "')";
-                    main.post(() -> {
-                        if (gen == generation && web != null) web.evaluateJavascript(script, null);
-                    });
-                }
-            }
+            if (Build.VERSION.SDK_INT >= 26 && readQueued(c, ep, gen)) return;
+            readBlocking(c, ep, gen);
         }, "ge150-usb-reader");
         reader.start();
+    }
+
+    private boolean stillReading() {
+        return reading && reader == Thread.currentThread();
+    }
+
+    private void deliver(byte[] buf, int n, int gen) {
+        final String script = "window.__androidHid && window.__androidHid.report('"
+                + Base64.encodeToString(Arrays.copyOf(buf, n), Base64.NO_WRAP) + "')";
+        main.post(() -> {
+            if (gen == generation && web != null) web.evaluateJavascript(script, null);
+        });
+    }
+
+    /**
+     * Android 8+: one queued request that stays queued across the 250 ms waits. A blocking bulkTransfer that times out
+     * can lose a report that arrives just then, which broke a preset in the middle (bad CRC for cmd 0x20) while the
+     * pedal sent all 200 presets. Returns false when the request API cannot be used, so the caller falls back.
+     */
+    @android.annotation.TargetApi(26)
+    private boolean readQueued(UsbDeviceConnection c, UsbEndpoint ep, int gen) {
+        UsbRequest req = new UsbRequest();
+        if (!req.initialize(c, ep)) return false;
+        ByteBuffer buf = ByteBuffer.allocate(Math.max(REPORT_SIZE, ep.getMaxPacketSize()));
+        try {
+            while (stillReading()) {
+                buf.clear();
+                if (!req.queue(buf)) return true;
+                UsbRequest done = null;
+                while (done == null) {
+                    if (!stillReading()) {
+                        req.cancel();
+                        try {
+                            c.requestWait(200);
+                        } catch (Exception ignored) {
+                        }
+                        return true;
+                    }
+                    try {
+                        done = c.requestWait(250);
+                    } catch (TimeoutException e) {
+                        // nothing yet; the request stays queued
+                    } catch (Exception e) {
+                        return true;
+                    }
+                }
+                int n = buf.position();
+                if (n > 0) deliver(buf.array(), n, gen);
+            }
+            return true;
+        } finally {
+            req.close();
+        }
+    }
+
+    private void readBlocking(UsbDeviceConnection c, UsbEndpoint ep, int gen) {
+        byte[] buf = new byte[Math.max(REPORT_SIZE, ep.getMaxPacketSize())];
+        while (stillReading()) {
+            int n;
+            try {
+                n = c.bulkTransfer(ep, buf, buf.length, 250);
+            } catch (Exception e) {
+                break;
+            }
+            if (n > 0) deliver(buf, n, gen);
+        }
     }
 
     /** Sends one output report; returns an error message, or "". */

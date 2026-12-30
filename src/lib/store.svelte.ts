@@ -71,6 +71,9 @@ class EditorState {
   private pedalWarned = false;
   /** Until then (performance.now()), reports answer one of our requests. */
   private quietUntil = 0;
+  /** Damaged messages dropped since connecting, and when the last preset arrived (for the read-back after a write). */
+  private corrupt = 0;
+  private lastPresetAt = 0;
   demo = $state(false);
   system: SystemSettings | null = $state(null);
   globalEq: GlobalEq | null = $state(null);
@@ -157,7 +160,12 @@ class EditorState {
   }
 
   private wire(dev: GE150Pro) {
+    dev.on('corrupt', (detail) => {
+      this.corrupt++;
+      if (this.status === 'loading' && !this.writing) console.warn(detail);
+    });
     dev.on('preset', (p) => {
+      this.lastPresetAt = Date.now();
       this.setPreset(p.index, p);
       if (p.index === this.current && !this.dirty) this.live = structuredClone(p);
       if (this.loaded === PRESET_COUNT && this.status === 'loading') {
@@ -549,24 +557,50 @@ class EditorState {
     this.stopWriting = true;
   }
 
-  /** Read every preset again (the connect sequence) and list written slots that differ from the target. */
+  /**
+   * Read every preset again (the connect sequence) and list written slots that differ from the target. A preset that
+   * arrives damaged is dropped; when the dump ends with some missing, the pedal is asked again (up to 3 times),
+   * keeping what already arrived in this read-back.
+   */
   private async verify(target: Layout, written: number[]): Promise<string[]> {
     if (this.device) {
       const inApp = 'AndroidHid' in window;
-      await this.disconnect();
       this.presets = Array(PRESET_COUNT);
-      // The Android app reads the 200 presets more slowly than Chrome on a computer, and the pedal needs a moment
-      // after its USB interface was released before it answers again.
-      if (inApp) await new Promise((r) => setTimeout(r, 800));
-      const loaded = this.whenReady(inApp ? 180000 : 20000);
-      await this.connect(true);
-      try {
-        await loaded;
-      } catch (e) {
-        throw new Error(`could not read the presets back: ${errorText(e)}`);
+      for (let attempt = 1; ; attempt++) {
+        const kept = this.presets;
+        await this.disconnect();
+        this.presets = kept;
+        // The pedal needs a moment after its USB interface was released before it answers again.
+        await sleep(inApp ? 800 : 50);
+        this.lastPresetAt = Date.now();
+        await this.connect(true);
+        const outcome = await this.dumpFinished(inApp ? 6000 : 3000, inApp ? 180000 : 20000);
+        if (outcome === 'ready') break;
+        if (outcome !== 'stalled' || attempt >= 3) {
+          const missing = PRESET_COUNT - this.loaded;
+          throw new Error(
+            outcome === 'stalled'
+              ? `${missing} preset(s) arrived damaged over USB and could not be read back; the presets were written. Disconnect and connect the pedal to check them`
+              : `could not read the presets back: ${outcome}`,
+          );
+        }
       }
     }
     return written.filter((i) => !samePreset(this.presets[i - 1], target[i - 1])).map((i) => presetLabel(i));
+  }
+
+  /** Waits until all presets have loaded ('ready'), none has come for `idleMs` ('stalled'), or an error text. */
+  private async dumpFinished(idleMs: number, totalMs: number): Promise<string> {
+    const start = Date.now();
+    for (;;) {
+      if (this.status === 'ready') return 'ready';
+      if (this.status === 'error') return this.error || 'error';
+      if (this.status === 'disconnected' && !this.device) return 'no pedal found';
+      const now = Date.now();
+      if (now - this.lastPresetAt > idleMs) return 'stalled';
+      if (now - start > totalMs) return `not loaded within ${totalMs / 1000} s`;
+      await sleep(200);
+    }
   }
 
   /** The previous/next preset, wrapping around 1..200. */
@@ -642,5 +676,7 @@ class EditorState {
     this.settleReady(e instanceof Error ? e : new Error(this.error));
   }
 }
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export const editor = new EditorState();
