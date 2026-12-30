@@ -36,6 +36,8 @@ export interface LogEntry {
   dir: 'in' | 'out';
   cmd: number;
   bytes: string;
+  /** The whole payload in hex, for the log file. */
+  full: string;
 }
 
 /** Why opening fails: on Linux usually missing permission for the pedal's hidraw device, elsewhere another program. */
@@ -84,6 +86,10 @@ class EditorState {
   rhythm: Rhythm | null = $state(null);
   log: LogEntry[] = $state.raw([]);
   private logSeq = 0;
+  /** What happened, in words (connects, errors, damaged reports, writes), newest last; kept for the log file. */
+  private events: string[] = [];
+  /** A/B comparison of the current preset: A is a fixed version, B what you are editing; one of them plays. */
+  ab: { index: number; a: Preset; b: Preset | null; playing: 'a' | 'b' } | null = $state.raw(null);
   /** Module slot shown in the parameter panel (0 = FX/COMP … 8 = REVERB). */
   selectedSlot = $state(2);
   /** .mo files in the user-chosen local folder ("COMPUTER" panel). */
@@ -123,6 +129,7 @@ class EditorState {
         return;
       }
       this.wire(dev);
+      this.event(`connecting to ${dev.name}`);
       this.device = dev;
       this.pedalNotice = null;
       this.pedalWarned = false;
@@ -162,6 +169,7 @@ class EditorState {
   private wire(dev: GE150Pro) {
     dev.on('corrupt', (detail) => {
       this.corrupt++;
+      this.event(`damaged report dropped: ${detail}`);
       if (this.status === 'loading' && !this.writing) console.warn(detail);
     });
     dev.on('preset', (p) => {
@@ -207,10 +215,12 @@ class EditorState {
       this.markDirtyIfChanged();
     });
     dev.on('message', (m: Message, dir) => {
-      const bytes = [...m.payload.slice(0, 24)].map((b) => b.toString(16).padStart(2, '0')).join(' ');
-      this.log = [{ seq: ++this.logSeq, t: Date.now(), dir, cmd: m.cmd, bytes }, ...this.log.slice(0, 199)];
+      const hex = [...m.payload].map((b) => b.toString(16).padStart(2, '0'));
+      const bytes = hex.slice(0, 24).join(' ');
+      this.log = [{ seq: ++this.logSeq, t: Date.now(), dir, cmd: m.cmd, bytes, full: hex.join(' ') }, ...this.log.slice(0, 1499)];
     });
     dev.on('disconnect', () => {
+      this.event('pedal disconnected');
       this.device = null;
       this.status = 'disconnected';
       this.settleReady(new Error('the pedal was disconnected'));
@@ -273,9 +283,61 @@ class EditorState {
     this.dropPendingSends();
     // the editor switches first, so edits made while the pedal loads the preset (SELECT_SETTLE_MS) belong to the new
     // preset, which is where the device queue delivers them
+    if (this.ab && this.ab.index !== index) this.ab = null;
     this.adoptCurrent(index);
     this.quiet();
     await this.device?.selectPreset(index);
+  }
+
+  /** Fix the current sound as A; what you change from now on is B. */
+  setA() {
+    const p = this.storable();
+    if (p) this.ab = { index: p.index, a: p, b: null, playing: 'b' };
+  }
+
+  /** Play A or B: the one playing now keeps its current state, the other is sent to the pedal (unsaved). */
+  playAB(which: 'a' | 'b') {
+    const ab = this.ab;
+    if (!ab || !this.live || ab.index !== this.live.index || ab.playing === which) return;
+    const target = which === 'a' ? ab.a : ab.b;
+    if (!target) return;
+    const now = this.storable()!;
+    this.ab = { ...ab, [ab.playing]: now, playing: which };
+    this.applyAsEdits(structuredClone($state.snapshot(target)) as Preset);
+  }
+
+  clearAB() {
+    this.ab = null;
+  }
+
+  private event(text: string) {
+    this.events = [...this.events.slice(-299), `${new Date().toISOString()} ${text}`];
+  }
+
+  /** Everything worth sending when something goes wrong: versions, settings as raw values, events, USB traffic. */
+  logFile(): { filename: string; text: string } {
+    const now = new Date();
+    const lines = [
+      'GE150 Pro editor - registro',
+      `created: ${now.toISOString()}`,
+      `editor: ${import.meta.env.VITE_APP_VERSION ?? 'development build'}`,
+      `browser: ${typeof navigator === 'undefined' ? '' : navigator.userAgent}`,
+      `device: ${this.device?.name ?? 'not connected'}; status: ${this.status}; presets loaded: ${this.loaded}; damaged reports: ${this.corrupt}`,
+      `current preset: ${this.current} ${this.live?.name ?? ''}${this.dirty ? ' (unsaved changes)' : ''}`,
+      `system: ${JSON.stringify($state.snapshot(this.system))}`,
+      `global EQ (raw): ${JSON.stringify($state.snapshot(this.globalEq))}`,
+      `spill-over: ${this.spillOver}`,
+      `last error: ${this.error}`,
+      `write: ${JSON.stringify($state.snapshot(this.writing))}`,
+      '',
+      '== events ==',
+      ...this.events,
+      '',
+      '== USB messages, oldest first (direction, time, command, payload) ==',
+      ...[...this.log].reverse().map((e) => `${e.dir === 'out' ? '->' : '<-'} ${new Date(e.t).toISOString().slice(11, 23)} ${e.cmd.toString(16).padStart(2, '0')} ${e.full}`),
+    ];
+    const stamp = now.toISOString().slice(0, 19).replace(/[T:]/g, '-');
+    return { filename: `ge150-registro-${stamp}.txt`, text: lines.join('\n') + '\n' };
   }
 
   /** Real-time edit: update local state now, send at most once per interval per slot. */
@@ -372,6 +434,7 @@ class EditorState {
   }
 
   async rename(name: string) {
+    renamedHook?.(this.live?.name, name);
     if (!this.live || !this.device) return;
     const trimmed = name.slice(0, NAME_LENGTH);
     await this.device.renamePreset(this.live.index, trimmed);
@@ -548,8 +611,10 @@ class EditorState {
         total,
         detail: cancelled ? `Stopped after ${written.length} of ${total}; the backup holds the pedal as it was.` : `${written.length} presets written and read back.`,
       };
+      this.event(`write: ${this.writing.detail}`);
     } catch (e) {
       this.writing = { phase: 'failed', done: written.length, total, detail: errorText(e) };
+      this.event(`write failed after ${written.length} of ${total}: ${errorText(e)}`);
     }
   }
 
@@ -671,6 +736,7 @@ class EditorState {
   }
 
   private fail(e: unknown) {
+    this.event(`error: ${errorText(e)}`);
     this.error = errorText(e);
     this.status = 'error';
     this.settleReady(e instanceof Error ? e : new Error(this.error));
@@ -678,5 +744,9 @@ class EditorState {
 }
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** Called before a rename with the old and new name (notes and stars follow the preset). */
+let renamedHook: ((from: string | undefined, to: string) => void) | null = null;
+export const onRenamed = (f: (from: string | undefined, to: string) => void) => (renamedHook = f);
 
 export const editor = new EditorState();

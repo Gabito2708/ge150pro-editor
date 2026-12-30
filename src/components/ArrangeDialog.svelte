@@ -13,7 +13,14 @@
   import { moToPreset, type MoFile } from '../lib/protocol/mo';
   import { presetLabel, type Preset } from '../lib/protocol/preset';
 
-  let { onclose }: { onclose: () => void } = $props();
+  let {
+    onclose,
+    initial,
+  }: {
+    onclose: () => void;
+    /** Opened with changes already prepared (a module copied to other presets, a backup to restore, new levels). */
+    initial?: { layout: Layout; what: string; note: string };
+  } = $props();
 
   // plain values, replaced on every change (never changed in place): see samePreset's cache in arrange.ts
   let layout: Layout = $state.raw(editor.pedalLayout());
@@ -38,6 +45,12 @@
   const canWrite = $derived(editor.online && editor.status === 'ready' && changed.length > 0 && !editor.busy);
 
   onMount(refresh);
+  onMount(() => {
+    if (initial) {
+      show(initial.layout, initial.what);
+      message = initial.note;
+    }
+  });
 
   async function refresh() {
     try {

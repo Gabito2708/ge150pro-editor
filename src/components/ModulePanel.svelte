@@ -5,12 +5,31 @@
   import Toggle from './Toggle.svelte';
   import Knob from './Knob.svelte';
   import Fader from './Fader.svelte';
+  import { paramHelp } from '../lib/paramhelp';
 
-  let { slot, mod, onchange }: { slot: number; mod: ModuleState; onchange: (m: ModuleState) => void } = $props();
+  let { slot, mod, onchange, oncopy }: { slot: number; mod: ModuleState; onchange: (m: ModuleState) => void; oncopy?: () => void } = $props();
 
   const slotCatalog = $derived(catalog.slots[slot]);
   const model = $derived(slotCatalog.models[mod.type]);
   const pad = (n: number) => String(n).padStart(2, '0');
+
+  // The parameter last touched, for the explanation under the title.
+  let helpPos: number | null = $state(null);
+  const helpParam = $derived(helpPos === null ? null : (model?.params.find((q) => q.pos === helpPos) ?? null));
+  let helpKey = '';
+  $effect(() => {
+    const k = `${slot}:${mod.type}`;
+    if (k !== helpKey) {
+      helpKey = k;
+      helpPos = null;
+    }
+  });
+  function pick(e: Event) {
+    const box = (e.target as Element | null)?.closest('.knob, .fader, .selector');
+    const ctl = box?.querySelector('[id^="p-"]');
+    if (ctl) helpPos = Number(ctl.id.split('-')[2]);
+  }
+
 
   function setValue(p: ParamSpec, raw: number) {
     const [min, max] = rawRange(p);
@@ -76,8 +95,14 @@
     </ol>
   </div>
 
-  <div class="params">
-    <h3>{slotCatalog.name} &nbsp;-&nbsp; {model ? `${pad(mod.type + 1)}: ${model.name}` : `unknown model ${mod.type}`}</h3>
+  <div class="params" onpointerdowncapture={pick} onfocusin={pick} role="group" aria-label="Controles">
+    <div class="params-head">
+      <h3>{slotCatalog.name} &nbsp;-&nbsp; {model ? `${pad(mod.type + 1)}: ${model.name}` : `unknown model ${mod.type}`}</h3>
+      {#if oncopy}<button class="copy-mod" title="Poner este módulo, con sus valores, en otros presets" onclick={oncopy}>Copiar a otros presets…</button>{/if}
+    </div>
+    <p class="help" aria-live="polite">
+      {#if helpParam && paramHelp(helpParam.name)}<strong>{helpParam.name}:</strong> {paramHelp(helpParam.name)}{:else}Toca una perilla para ver qué hace.{/if}
+    </p>
 
     {#snippet selectorList()}
       {#each selectors as p (p.name)}
@@ -166,6 +191,33 @@
 </div>
 
 <style>
+  .params-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .params-head h3 {
+    flex: 1;
+  }
+  .copy-mod {
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--tab);
+    color: var(--muted);
+  }
+  .help {
+    margin: 0 0 10px;
+    min-height: 2.6em;
+    color: var(--muted);
+    font-size: 0.95rem;
+    line-height: 1.3;
+  }
+  .help strong {
+    color: var(--accent);
+  }
   .panel {
     display: grid;
     grid-template-columns: minmax(220px, 300px) 1fr;

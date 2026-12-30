@@ -15,7 +15,7 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
   },
   projects: [
-    { name: 'e2e', testMatch: /(editor|editing|arrange|pedal)\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
+    { name: 'e2e', testMatch: /(editor|editing|arrange|pedal|features)\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
     // The Android app (android/): the same pedal tests through its USB bridge, plus its own (android-bridge.spec.ts).
     { name: 'android', testMatch: /(editing|arrange|pedal|android-bridge|android-es|android-live|android-knob)\.spec\.ts/, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
     { name: 'phone', testMatch: /phone\.spec\.ts/, use: { ...devices['Pixel 7'] } },

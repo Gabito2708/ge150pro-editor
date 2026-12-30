@@ -1,0 +1,134 @@
+[
+ {
+  "file": "petrucci-clean-3.mo",
+  "name": "Petrucci Clean 3",
+  "style": "Metal progresivo",
+  "description": "Limpio de John Petrucci con TUBE 6L6 y MARKIII CL; el más fuerte de los limpios."
+ },
+ {
+  "file": "petrucci-clean-m.mo",
+  "name": "Petrucci Clean M",
+  "style": "Metal progresivo",
+  "description": "Variante del limpio de Petrucci, con el gate apagado."
+ },
+ {
+  "file": "petrucci-clean-2.mo",
+  "name": "Petrucci Clean 2",
+  "style": "Metal progresivo",
+  "description": "Limpio de Petrucci con PURE BOOST y compresor."
+ },
+ {
+  "file": "petrucci-clean.mo",
+  "name": "Petrucci Clean",
+  "style": "Metal progresivo",
+  "description": "Primera versión del limpio de Petrucci (más baja de volumen)."
+ },
+ {
+  "file": "petrucci-lead-2.mo",
+  "name": "Petrucci Lead 2",
+  "style": "Metal progresivo",
+  "description": "Solo de Petrucci, con más cuerpo."
+ },
+ {
+  "file": "petrucci-lead.mo",
+  "name": "Petrucci Lead",
+  "style": "Metal progresivo",
+  "description": "Primera versión del solo de Petrucci."
+ },
+ {
+  "file": "lamento-ritmo.mo",
+  "name": "Lamento Ritmo",
+  "style": "Rock latino",
+  "description": "Lamento Boliviano (Enanitos Verdes): parte rítmica."
+ },
+ {
+  "file": "lamento-solo.mo",
+  "name": "Lamento Solo",
+  "style": "Rock latino",
+  "description": "Lamento Boliviano: solo."
+ },
+ {
+  "file": "rock-latino.mo",
+  "name": "Rock Latino",
+  "style": "Rock latino",
+  "description": "Crunch brillante de rock en español."
+ },
+ {
+  "file": "te-quiero-acust.mo",
+  "name": "Te Quiero Acust",
+  "style": "Balada",
+  "description": "Te quiero tanto tanto (OV7): acústico simulado; pensado para la 4.ª posición de la Strato."
+ },
+ {
+  "file": "te-quiero-limpia.mo",
+  "name": "Te Quiero Limpia",
+  "style": "Balada",
+  "description": "Te quiero tanto tanto: eléctrica limpia."
+ },
+ {
+  "file": "worship-drive.mo",
+  "name": "Worship Drive",
+  "style": "Worship",
+  "description": "Drive de worship (de la foto del Valeton GP-200)."
+ },
+ {
+  "file": "worship-ambient.mo",
+  "name": "Worship Ambient",
+  "style": "Worship",
+  "description": "Limpio con delay 1/8D y shimmer, para arpegios y pads."
+ },
+ {
+  "file": "worship-lead.mo",
+  "name": "Worship Lead",
+  "style": "Worship",
+  "description": "Solo con overdrive suave y delay dinámico."
+ },
+ {
+  "file": "rock-80s.mo",
+  "name": "Rock 80s",
+  "style": "Rock",
+  "description": "Hard rock de los 80, con chorus."
+ },
+ {
+  "file": "rock-90s.mo",
+  "name": "Rock 90s",
+  "style": "Rock",
+  "description": "Rock alternativo de los 90."
+ },
+ {
+  "file": "funk.mo",
+  "name": "Funk",
+  "style": "Funk",
+  "description": "Limpio funk con compresor."
+ },
+ {
+  "file": "like-a-stone.mo",
+  "name": "Like a Stone",
+  "style": "Rock",
+  "description": "Solo de Like a Stone (Audioslave) con whammy en el pedal de expresión."
+ },
+ {
+  "file": "frusciante-ritmo.mo",
+  "name": "Frusciante Ritmo",
+  "style": "Rock",
+  "description": "John Frusciante: crunch de Marshall para ritmo."
+ },
+ {
+  "file": "frusciante-solo.mo",
+  "name": "Frusciante Solo",
+  "style": "Rock",
+  "description": "John Frusciante: solo con fuzz MUFFY, delay y hall."
+ },
+ {
+  "file": "frusciante-wah.mo",
+  "name": "Frusciante Wah",
+  "style": "Rock",
+  "description": "John Frusciante con wah en el pedal de expresión (arranca en wah)."
+ },
+ {
+  "file": "ts808-deluxe.mo",
+  "name": "TS808 Deluxe",
+  "style": "Blues",
+  "description": "Tube Screamer delante de un Deluxe Reverb, con spring."
+ }
+]

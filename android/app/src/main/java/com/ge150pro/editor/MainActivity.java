@@ -130,6 +130,8 @@ public class MainActivity extends Activity {
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
         web.addJavascriptInterface(new Bridge(), "AndroidHid");
+        meter = new AudioMeter(this);
+        web.addJavascriptInterface(new AudioBridge(), "AndroidAudio");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
@@ -159,6 +161,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (meter != null) meter.stop();
         closeConnection();
         try {
             unregisterReceiver(usbReceiver);
@@ -539,6 +542,25 @@ public class MainActivity extends Activity {
             int n;
             while ((n = s.read(buf)) > 0) b.write(buf, 0, n);
             return b.toByteArray();
+        }
+    }
+
+    private AudioMeter meter;
+
+    /** Level meter for "Nivelar volumen" (the pedal's USB audio, or the microphone). */
+    private final class AudioBridge {
+        @JavascriptInterface
+        public String start() {
+            if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                main.post(() -> requestPermissions(new String[] {android.Manifest.permission.RECORD_AUDIO}, 41));
+                return "permission";
+            }
+            return meter.start();
+        }
+
+        @JavascriptInterface
+        public String stop() {
+            return meter.stop();
         }
     }
 }

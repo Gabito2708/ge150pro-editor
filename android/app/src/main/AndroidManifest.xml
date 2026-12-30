@@ -4,6 +4,8 @@
     <uses-feature android:name="android.hardware.usb.host" android:required="true" />
     <!-- Saving backups to Downloads on Android 9 and older goes to the app's own folder, so no storage permission. -->
 
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
     <application
         android:allowBackup="true"
         android:icon="@drawable/ic_launcher"

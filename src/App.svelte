@@ -12,13 +12,19 @@
   import DesktopOnly, { isPhone } from './components/DesktopOnly.svelte';
   import Toggle from './components/Toggle.svelte';
   import LiveMode from './components/LiveMode.svelte';
+  import SetlistMode from './components/SetlistMode.svelte';
+  import LibraryDialog from './components/LibraryDialog.svelte';
+  import LevelDialog from './components/LevelDialog.svelte';
+  import CopyModuleDialog from './components/CopyModuleDialog.svelte';
+  import { personal } from './lib/personal.svelte';
+  import type { Layout } from './lib/arrange';
   import { catalog, expTarget, rawFraction } from './lib/catalog';
   import { GE150Pro } from './lib/device';
   import { paddedLabel, PRESET_COUNT, presetLabel, type Preset } from './lib/protocol/preset';
   import { RHYTHM_MODES, styleName } from './lib/protocol/rhythm';
   import { revealInList } from './lib/scroll';
   import { expLabel } from './lib/protocol/exp';
-  import { editor } from './lib/store.svelte';
+  import { editor, onRenamed } from './lib/store.svelte';
   import { askPresetName, downloadText, errorText, folderSupported } from './lib/files';
   import { trimName } from './lib/arrange';
 
@@ -59,6 +65,21 @@
     return t?.spec && live ? rawFraction(t.spec, live.modules[t.slot].values[t.spec.pos]) * 100 : 0;
   });
   let showArrange = $state(false);
+  /** Changes prepared elsewhere (module copy, restore, levels) that open in Arrange to be written. */
+  let arrangeInitial: { layout: Layout; what: string; note: string } | undefined = $state();
+  function openArrange(layout: Layout, what: string, note: string) {
+    arrangeInitial = { layout, what, note };
+    showCopy = showLevel = showSystem = false;
+    showArrange = true;
+  }
+  let showSetlist = $state(false);
+  let showLibrary = $state(false);
+  let showLevel = $state(false);
+  let showCopy = $state(false);
+  let showNote = $state(false);
+  let onlyFavorites = $state(false);
+  onRenamed((from, to) => personal.renamed(from, to));
+  const liveName = $derived(editor.live ? trimName(editor.live.name) : '');
   /** The first-visit panel: what this is, the factory presets, the risk. */
   let showWelcome = $state(!termsAccepted());
   /** Opened from the About button after the terms were accepted: a plain dialog. */
@@ -232,6 +253,14 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="7.5" height="6" rx="1" /><rect x="13.5" y="5" width="7.5" height="6" rx="1" /><rect x="3" y="14" width="7.5" height="6" rx="1" /><rect x="13.5" y="14" width="7.5" height="6" rx="1" /></svg>
       <span>En vivo</span>
     </button>
+    <button class="box labeled" title="Orden de canciones para el ensayo, con botón grande de siguiente" onclick={() => (showSetlist = true)}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 6h11M9 12h11M9 18h11" /><path d="M4 5l1.5 1.5L4 8M4 11l1.5 1.5L4 14M4 17l1.5 1.5L4 20" /></svg>
+      <span>Setlist</span>
+    </button>
+    <button class="box labeled" title="Presets listos para cargar, por estilo" disabled={!editor.live} onclick={() => (showLibrary = true)}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h4v16H5zM10 4h4v16h-4z" /><path d="M15.5 5.2l3.8-1 3.2 14.6-3.8 1z" /></svg>
+      <span>Biblioteca</span>
+    </button>
 
     <div
       class="box rhythm"
@@ -281,8 +310,20 @@
   {#if showLive}
     <LiveMode onselect={goTo} onclose={() => (showLive = false)} />
   {/if}
+  {#if showSetlist}
+    <SetlistMode onselect={goTo} onclose={() => (showSetlist = false)} />
+  {/if}
+  {#if showLibrary}
+    <LibraryDialog onclose={() => (showLibrary = false)} />
+  {/if}
+  {#if showLevel}
+    <LevelDialog onclose={() => (showLevel = false)} onprepared={openArrange} />
+  {/if}
+  {#if showCopy && editor.live}
+    <CopyModuleDialog slot={editor.selectedSlot} mod={editor.live.modules[editor.selectedSlot]} onclose={() => (showCopy = false)} onprepared={openArrange} />
+  {/if}
   {#if showSystem}
-    <SystemPanel onclose={() => (showSystem = false)} />
+    <SystemPanel onclose={() => (showSystem = false)} onrestore={openArrange} />
   {/if}
   {#if showDiff}
     <DiffDialog onclose={() => (showDiff = false)} />
@@ -294,7 +335,7 @@
     <WelcomeDialog accepted={welcomeAccepted} onconfirm={() => (showWelcome = false)} />
   {/if}
   {#if showArrange}
-    <ArrangeDialog onclose={() => (showArrange = false)} />
+    <ArrangeDialog initial={arrangeInitial} onclose={() => ((showArrange = false), (arrangeInitial = undefined))} />
   {/if}
 
   {#if showSettings}
@@ -308,6 +349,8 @@
         <label class="btn">Import .mo<input type="file" accept=".mo,application/json" hidden onchange={importFile} /></label>
         <button disabled={!editor.device || editor.selfTest?.length === 0} title="Set a few silent values, read them back from the pedal, restore them. Nothing is stored." onclick={() => editor.runSelfTest()}>Device self-test</button>
         <button disabled={editor.log.length === 0} title="Empty the USB message log below" onclick={() => (editor.log = [])}>Clear USB log</button>
+        <button disabled={editor.status !== 'ready'} title="Medir y emparejar el volumen de varios presets" onclick={() => (showLevel = true)}>Nivelar volumen</button>
+        <button onclick={() => { const out = editor.logFile(); downloadText(out.filename, out.text, 'text/plain'); }}>Guardar registro</button>
       </div>
       {#if editor.selfTest}
         <ul class="selftest">
@@ -361,6 +404,7 @@
         <h2>
           PRESET
           <span class="tools">
+            <button class="icon-sm fav-filter" class:on={onlyFavorites} aria-pressed={onlyFavorites} aria-label="Mostrar solo favoritos" title="Mostrar solo favoritos" onclick={() => (onlyFavorites = !onlyFavorites)}>★</button>
             <button class="icon-sm" aria-label="Arrange and back up presets" title="Arrange and back up presets" disabled={editor.status !== 'ready'} onclick={() => (showArrange = true)}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /><path d="M14 17.5h7M17.5 14v7" /></svg>
             </button>
@@ -371,8 +415,10 @@
             {@const unsaved = i === editor.current && editor.dirty}
             {@const origin = unsaved && editor.live ? liveOrigin : editor.originOf(editor.presets[i - 1])}
             {@const mTitle = [origin === 'modified' ? 'Modified: the original set has this name with another sound' : '', unsaved ? 'Unsaved changes: differs from the preset stored on the pedal' : ''].filter(Boolean).join('. ')}
-            <li>
+            {@const fav = personal.isFavorite(editor.presets[i - 1]?.name)}
+            <li hidden={onlyFavorites && !fav}>
               <button class:active={i === editor.current} class:unused={origin === 'empty'} disabled={!editor.online} onclick={() => goTo(i)}>
+                {#if fav}<span class="star" aria-label="favorito">★</span>{/if}
                 {paddedLabel(i)}&nbsp; {editor.presets[i - 1]?.name ?? ''}
                 {#if origin === 'new'}<span class="mark new" title="New: not in the original set">N</span>{/if}
                 {#if mTitle}<span class="mark modified" title={mTitle}>M</span>{/if}
@@ -410,6 +456,33 @@
         {#if editor.dirty}Changes are live on the device. Use the save button to store them.{:else if editor.live}{presetLabel(editor.live.index)} · {editor.live.name}{:else}Connect the GE150 Pro over USB and select a preset.{/if}
         {#if differs}<button class="review" onclick={() => (showDiff = true)}>Review differences</button>{/if}
       </p>
+      {#if editor.live && liveName}
+        <div class="preset-tools">
+          <button class="star-btn" class:on={personal.isFavorite(liveName)} aria-pressed={personal.isFavorite(liveName)} title="Marcar como favorito" onclick={() => personal.toggleFavorite(liveName)}>
+            {personal.isFavorite(liveName) ? '★' : '☆'} Favorito
+          </button>
+          <button aria-expanded={showNote} onclick={() => (showNote = !showNote)}>{personal.note(liveName) ? '📝 Notas' : 'Agregar notas'}</button>
+          {#if editor.ab && editor.ab.index === editor.live.index}
+            <span class="ab" role="group" aria-label="Comparar A y B">
+              <button class:on={editor.ab.playing === 'a'} aria-pressed={editor.ab.playing === 'a'} onclick={() => editor.playAB('a')}>A</button>
+              <button class:on={editor.ab.playing === 'b'} aria-pressed={editor.ab.playing === 'b'} disabled={editor.ab.playing === 'a' && !editor.ab.b} onclick={() => editor.playAB('b')}>B</button>
+              <button aria-label="Terminar la comparación" title="Terminar la comparación (se queda lo que suena)" onclick={() => editor.clearAB()}>✕</button>
+            </span>
+            <span class="muted ab-hint">{editor.ab.playing === 'b' ? 'Editando B. Toca A para escuchar la versión fijada.' : 'Suena A. Toca B para volver a tus cambios.'}</span>
+          {:else}
+            <button title="Fija cómo suena ahora como A; lo que cambies después es B, y puedes alternar para comparar" onclick={() => editor.setA()}>Comparar A/B</button>
+          {/if}
+        </div>
+        {#if showNote}
+          <textarea
+            class="note-box"
+            aria-label="Notas de {liveName}"
+            placeholder="Canción, pastilla, tempo, qué cambiar en vivo…"
+            value={personal.note(liveName)}
+            oninput={(e) => personal.setNote(liveName, e.currentTarget.value)}
+          ></textarea>
+        {/if}
+      {/if}
 
       <nav class="chain" aria-label="Signal chain">
         {#each catalog.slots as s, slot (slot)}
@@ -427,6 +500,7 @@
             slot={editor.selectedSlot}
             mod={editor.live.modules[editor.selectedSlot]}
             onchange={(m) => editor.editModule(editor.selectedSlot, m)}
+            oncopy={editor.status === 'ready' ? () => (showCopy = true) : undefined}
           />
         {:else}
           <div class="empty">{editor.device ? 'Select a preset.' : 'Quit the official GE150PRO app, then click Connect device.'}</div>
@@ -944,6 +1018,58 @@
   }
   :global(html.android) .side {
     grid-template-rows: auto;
+  }
+  .preset-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    align-items: center;
+    margin: -8px 0 14px;
+  }
+  .preset-tools button {
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--tab);
+    color: var(--muted);
+  }
+  .preset-tools .star-btn.on {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .ab {
+    display: inline-flex;
+    gap: 2px;
+  }
+  .ab button.on {
+    background: var(--accent);
+    color: var(--on-accent);
+    border-color: var(--accent);
+    font-weight: 700;
+  }
+  .ab-hint {
+    font-size: 0.9rem;
+  }
+  .note-box {
+    display: block;
+    width: min(640px, 100%);
+    margin: -4px auto 14px;
+    min-height: 70px;
+    background: var(--well);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 8px 10px;
+    resize: vertical;
+  }
+  .presets .star {
+    color: var(--accent);
+    margin-right: 4px;
+  }
+  .fav-filter.on {
+    color: var(--accent);
   }
   .presets .mark {
     float: right;
