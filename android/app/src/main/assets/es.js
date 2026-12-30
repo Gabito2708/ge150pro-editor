@@ -343,6 +343,7 @@
     [/^Stopped after (\d+) of (\d+); the backup holds the pedal as it was\.$/, function (m) {
       return 'Detenido después de ' + m[1] + ' de ' + m[2] + '; el respaldo guarda el pedal como estaba.';
     }],
+    [/^Reading every preset back to check… (\d+) of (\d+)$/, function (m) { return 'Leyendo de nuevo cada preset para comprobar… ' + m[1] + ' de ' + m[2]; }],
     [/^Writing (\S+): (\d+) of (\d+)$/, function (m) { return 'Escribiendo ' + m[1] + ': ' + m[2] + ' de ' + m[3]; }],
     [/^Write (\d+) changes? to the pedal…$/, function (m) {
       return 'Escribir ' + m[1] + (m[1] === '1' ? ' cambio' : ' cambios') + ' en el pedal…';

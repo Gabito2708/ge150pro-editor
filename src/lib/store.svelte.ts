@@ -552,9 +552,13 @@ class EditorState {
   /** Read every preset again (the connect sequence) and list written slots that differ from the target. */
   private async verify(target: Layout, written: number[]): Promise<string[]> {
     if (this.device) {
+      const inApp = 'AndroidHid' in window;
       await this.disconnect();
       this.presets = Array(PRESET_COUNT);
-      const loaded = this.whenReady(20000);
+      // The Android app reads the 200 presets more slowly than Chrome on a computer, and the pedal needs a moment
+      // after its USB interface was released before it answers again.
+      if (inApp) await new Promise((r) => setTimeout(r, 800));
+      const loaded = this.whenReady(inApp ? 180000 : 20000);
       await this.connect(true);
       try {
         await loaded;

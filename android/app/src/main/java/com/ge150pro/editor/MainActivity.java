@@ -69,6 +69,8 @@ public class MainActivity extends Activity {
     private UsbEndpoint out;
     private volatile Thread reader;
     private volatile boolean reading;
+    /** Goes up on every close, so reports read by an old connection are dropped instead of reaching the new one. */
+    private volatile int generation;
 
     private final BroadcastReceiver usbReceiver = new BroadcastReceiver() {
         @Override
@@ -228,9 +230,19 @@ public class MainActivity extends Activity {
 
     synchronized void closeConnection() {
         reading = false;
-        if (reader != null) {
-            reader.interrupt();
-            reader = null;
+        // Wait for the reader to leave bulkTransfer before closing: closing a connection that another thread is still
+        // reading from can block inside Android's USB code, and the whole app then freezes (seen after writing presets,
+        // when the editor closes and reopens the pedal to read every preset back).
+        Thread r = reader;
+        reader = null;
+        generation++;
+        if (r != null && r != Thread.currentThread()) {
+            r.interrupt();
+            try {
+                r.join(1500);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
         }
         if (conn != null) {
             try {
@@ -249,6 +261,7 @@ public class MainActivity extends Activity {
         final UsbDeviceConnection c = conn;
         final UsbEndpoint ep = in;
         reading = true;
+        final int gen = generation;
         reader = new Thread(() -> {
             byte[] buf = new byte[Math.max(REPORT_SIZE, ep.getMaxPacketSize())];
             // Stops when closed, or when a newer connection has its own reader.
@@ -261,7 +274,10 @@ public class MainActivity extends Activity {
                 }
                 if (n > 0) {
                     String b64 = Base64.encodeToString(Arrays.copyOf(buf, n), Base64.NO_WRAP);
-                    js("window.__androidHid && window.__androidHid.report('" + b64 + "')");
+                    final String script = "window.__androidHid && window.__androidHid.report('" + b64 + "')";
+                    main.post(() -> {
+                        if (gen == generation && web != null) web.evaluateJavascript(script, null);
+                    });
                 }
             }
         }, "ge150-usb-reader");

@@ -574,13 +574,13 @@
       <div class="ptext">
         {#if w.phase === 'backup'}Saving a backup of the pedal…
         {:else if w.phase === 'writing'}Writing {w.slot ? presetLabel(w.slot) : ''}: {w.done + 1} of {w.total}
-        {:else if w.phase === 'verifying'}Reading every preset back to check…
+        {:else if w.phase === 'verifying'}Reading every preset back to check… {editor.loaded} of 200
         {:else if w.phase === 'done'}Done. {w.detail}
         {:else if w.phase === 'cancelled'}Stopped. {w.detail}
         {:else}Failed after {w.done} of {w.total}: {w.detail}{/if}
       </div>
-      <div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax={w.total} aria-valuenow={w.done}>
-        <div style:width="{w.total ? (w.done / w.total) * 100 : 0}%"></div>
+      <div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax={w.phase === 'verifying' ? 200 : w.total} aria-valuenow={w.phase === 'verifying' ? editor.loaded : w.done}>
+        <div style:width="{w.phase === 'verifying' ? (editor.loaded / 200) * 100 : w.total ? (w.done / w.total) * 100 : 0}%"></div>
       </div>
       {#if w.phase === 'writing'}<button class="btn sm" onclick={() => editor.cancelWrite()}>Stop after this preset</button>{/if}
     </div>
