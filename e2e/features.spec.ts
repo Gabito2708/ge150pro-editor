@@ -150,3 +150,27 @@ test('a backup restores from SYSTEM through Arrange, and the log file can be sav
   expect(text).toContain('== USB messages');
   expect(text).toContain('global EQ (raw)');
 });
+
+test('CUSTOM EQ shows a curve whose points drag frequency and gain', async ({ page }) => {
+  const errors = await start(page);
+  await page.locator('.chain .mod').nth(5).click();
+  await page.getByRole('button', { name: /CUSTOM EQ/ }).click();
+  const graph = page.locator('.peq svg');
+  await expect(graph).toBeVisible();
+  const freq = page.locator('.knob', { hasText: 'FREQ3' }).locator('output');
+  const gain = page.locator('.fader', { hasText: 'GAIN3' }).locator('output');
+  // drag the top point (all three start together: the last one comes off first) to about 1 kHz and up
+  const box = (await graph.boundingBox())!;
+  const handle = (await page.locator('.peq .handle').nth(2).boundingBox())!;
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  const x = box.x + box.width * (Math.log10(1000 / 20) / Math.log10(1000));
+  await page.mouse.move(x, box.y + box.height * 0.25, { steps: 8 });
+  await page.mouse.up();
+  const hz = Number((await freq.textContent())!.replace(/\D/g, ''));
+  expect(hz).toBeGreaterThan(850);
+  expect(hz).toBeLessThan(1150);
+  expect(Number((await gain.textContent())!.replace(/[^\d-]/g, ''))).toBeGreaterThan(5);
+  await expect(graph).toHaveAttribute('aria-label', /banda 3 \d+ Hz \+\d+ dB/);
+  expect(errors.list).toEqual([]);
+});

@@ -6,6 +6,7 @@
   import Knob from './Knob.svelte';
   import Fader from './Fader.svelte';
   import { paramHelp } from '../lib/paramhelp';
+  import ParamEq from './ParamEq.svelte';
 
   let { slot, mod, onchange, oncopy }: { slot: number; mod: ModuleState; onchange: (m: ModuleState) => void; oncopy?: () => void } = $props();
 
@@ -55,6 +56,14 @@
   // Graphic EQ: the boost/cut bands are faders; anything else (the custom EQ's frequencies) stays a knob.
   const bands = $derived(knobs.filter((p) => p.min < 0));
   const others = $derived(knobs.filter((p) => p.min >= 0));
+  // A parametric EQ (CUSTOM EQ): each GAINn has a FREQn, shown as points to drag on a curve.
+  const peqBands = $derived(
+    bands.flatMap((g) => {
+      const n = /^GAIN(\d+)$/.exec(g.name)?.[1];
+      const f = n ? others.find((p) => p.name === `FREQ${n}`) : undefined;
+      return f ? [{ gain: g, freq: f }] : [];
+    }),
+  );
   // The EQ curve on the little screen: a smooth line through the bands' levels.
   const curve = $derived.by(() => {
     const n = bands.length;
@@ -147,14 +156,19 @@
       </div>
     {:else if face === 'eq'}
       <div class="geq" class:off={!mod.on}>
+        {#if peqBands.length}
+          <ParamEq bands={peqBands} values={mod.values} off={!mod.on} name={model?.name ?? ''} onset={setValue} />
+          <p class="peq-hint">Arrastra los puntos: a los lados cambia la frecuencia, arriba o abajo la ganancia.</p>
+        {:else}
         <div class="geq-screen" aria-hidden="true">
-          <svg viewBox="0 0 300 80" preserveAspectRatio="none">
-            <line class="grid0" x1="0" y1="40" x2="300" y2="40" />
-            <line class="grid" x1="0" y1="10" x2="300" y2="10" /><line class="grid" x1="0" y1="70" x2="300" y2="70" />
-            <path class="curve" d={curve} />
-          </svg>
-          <span class="geq-name">{model?.name ?? ''}</span>
-        </div>
+            <svg viewBox="0 0 300 80" preserveAspectRatio="none">
+              <line class="grid0" x1="0" y1="40" x2="300" y2="40" />
+              <line class="grid" x1="0" y1="10" x2="300" y2="10" /><line class="grid" x1="0" y1="70" x2="300" y2="70" />
+              <path class="curve" d={curve} />
+            </svg>
+            <span class="geq-name">{model?.name ?? ''}</span>
+          </div>
+        {/if}
         <div class="geq-faders">
           {#each bands as p (p.name)}
             <Fader {p} value={mod.values[p.pos]} id={idOf(p)} onset={(v) => setValue(p, v)} />
@@ -722,6 +736,11 @@
     font-weight: 700;
     color: #8e877b;
     letter-spacing: 0.05em;
+  }
+  .peq-hint {
+    margin: -8px 0 0;
+    font-size: 0.85rem;
+    color: #5d574e;
   }
   .geq-faders {
     display: flex;

@@ -40,6 +40,18 @@ export function rawFraction(p: ParamSpec, raw: number): number {
   return hi > lo ? Math.max(0, Math.min(1, (raw - lo) / (hi - lo))) : 0;
 }
 
+/** The value a raw number stands for (dB, Hz…), for range parameters. */
+export function valueOf(p: ParamSpec, raw: number): number {
+  return p.kind === 'enum' ? raw : offset(p) + raw * p.step;
+}
+
+/** The raw number for a value, rounded and kept in range. */
+export function rawOf(p: ParamSpec, value: number): number {
+  const [lo, hi] = rawRange(p);
+  const raw = p.kind === 'enum' ? Math.round(value) : Math.round((value - offset(p)) / p.step);
+  return Math.max(lo, Math.min(hi, raw));
+}
+
 /** Display a raw value. */
 export function formatValue(p: ParamSpec, raw: number): string {
   if (p.kind === 'enum') return p.options[raw] ?? String(raw);
